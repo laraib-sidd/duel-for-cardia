@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import type { Card, Faction, PlayerId } from '@cardia/engine';
 import type { FilteredGame } from './GameBoard.js';
-import { CARD_ABILITY_TEXT } from './card-text.js';
-import { currentEncounter, loserOwner } from './game-helpers.js';
 
 const FACTIONS: Faction[] = ['Rebellion', 'Academy', 'Guild', 'Dynasty'];
 
@@ -15,6 +13,15 @@ export interface AbilityPromptProps {
   ownHandForResponse?: Card[];
   onChooseTarget: (payload: unknown) => void;
   onRespond: (discardsHandIndex: number | null) => void;
+}
+
+function currentEncounter(game: FilteredGame) {
+  return game.encounters[game.encounters.length - 1] ?? null;
+}
+
+function loserOwner(encounter: NonNullable<ReturnType<typeof currentEncounter>>): PlayerId | null {
+  if (!encounter.signetHolder) return null;
+  return encounter.signetHolder === 'A' ? 'B' : 'A';
 }
 
 function FactionPicker({ onSubmit }: { onSubmit: (faction: Faction) => void }) {
@@ -172,58 +179,28 @@ export function AbilityPrompt({ slot, phase, game, pendingPalaceGuardFaction, ow
   const loserCard = encounter[loserSide].card;
 
   if (phase === 'awaitingAbilityChoice' && slot === loser) {
-    const abilityText = CARD_ABILITY_TEXT[loserCard.value];
-    const description = abilityText ? (
-      <p>
-        {loserCard.name}: {abilityText}
-      </p>
-    ) : null;
-
     switch (loserCard.value) {
       case 2: {
         const otherSide: 'cardA' | 'cardB' = loserSide === 'cardA' ? 'cardB' : 'cardA';
         return (
-          <div>
-            {description}
-            <VoidMagePicker
-              onSubmit={(payload) => onChooseTarget({ side: payload.target === 'own' ? loserSide : otherSide, clear: payload.clear })}
-            />
-          </div>
+          <VoidMagePicker
+            onSubmit={(payload) => onChooseTarget({ side: payload.target === 'own' ? loserSide : otherSide, clear: payload.clear })}
+          />
         );
       }
       case 9:
       case 7:
-        return (
-          <div>
-            {description}
-            <FactionPicker onSubmit={(faction) => onChooseTarget({ faction })} />
-          </div>
-        );
+        return <FactionPicker onSubmit={(faction) => onChooseTarget({ faction })} />;
       case 13: {
         const currentIndex = game.encounters.length - 1;
-        return (
-          <div>
-            {description}
-            <SwampGuardianPicker game={game} loser={loser} currentIndex={currentIndex} onSubmit={(targetEncounterIndex) => onChooseTarget({ targetEncounterIndex })} />
-          </div>
-        );
+        return <SwampGuardianPicker game={game} loser={loser} currentIndex={currentIndex} onSubmit={(targetEncounterIndex) => onChooseTarget({ targetEncounterIndex })} />;
       }
       case 14:
-        return (
-          <div>
-            {description}
-            <MagistraPicker game={game} loser={loser} onSubmit={(copiedCardValue) => onChooseTarget({ copiedCardValue })} />
-          </div>
-        );
+        return <MagistraPicker game={game} loser={loser} onSubmit={(copiedCardValue) => onChooseTarget({ copiedCardValue })} />;
       case 15: {
         const currentIndex = game.encounters.length - 1;
         const otherSide: 'cardA' | 'cardB' = loserSide === 'cardA' ? 'cardB' : 'cardA';
-        return (
-          <div>
-            {description}
-            <InventorPicker currentIndex={currentIndex} otherSide={otherSide} onSubmit={onChooseTarget} />
-          </div>
-        );
+        return <InventorPicker currentIndex={currentIndex} otherSide={otherSide} onSubmit={onChooseTarget} />;
       }
       default:
         return null;
