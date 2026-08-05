@@ -1,0 +1,28 @@
+{
+  "name": "@cardia/server",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "tsc -p tsconfig.json && node dist/index.js",
+    "bot": "tsc -p tsconfig.json && node dist/bot.js",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@cardia/engine": "*",
+    "@colyseus/core": "^0.17.46",
+    "@colyseus/tools": "^0.17.19",
+    "@colyseus/ws-transport": "^0.17.13",
+    "express": "^5.0.0",
+    "xstate": "^5.19.0"
+  },
+  "devDependencies": {
+    "@colyseus/sdk": "^0.17.0",
+    "@colyseus/testing": "^0.17.11",
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.10"
+  }
+}

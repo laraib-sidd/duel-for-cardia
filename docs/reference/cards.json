@@ -1,0 +1,187 @@
+{
+  "source": "Cardia_rules_a4_EN.pdf (Hans im Glück, 2025) + a photo of the real Deck I card faces (all 16, confirmed 2026-08-05)",
+  "lastUpdated": "2026-08-05",
+  "deckI": [
+    {
+      "value": 1,
+      "name": "Hired Blade",
+      "faction": "Rebellion",
+      "type": "instant",
+      "ability": "Discard both this card and the opposing card.",
+      "verified": true,
+      "implemented": true
+    },
+    {
+      "value": 2,
+      "name": "Void Mage",
+      "faction": "Academy",
+      "type": "instant",
+      "ability": "Remove all modifiers or all ongoing tokens from any one card.",
+      "verified": true,
+      "implemented": true,
+      "note": "Needs a player-chosen target; implemented as a resolver factory, not a fixed function."
+    },
+    {
+      "value": 3,
+      "name": "Surgeon",
+      "faction": "Guild",
+      "type": "instant",
+      "ability": "Add -5 influence to the next card you play.",
+      "verified": true,
+      "implemented": true
+    },
+    {
+      "value": 4,
+      "name": "Mediator",
+      "faction": "Dynasty",
+      "type": "ongoing",
+      "ability": "This encounter is a tie, while the ongoing token remains. If the token is removed, the higher-influence card immediately wins.",
+      "verified": true,
+      "implemented": true
+    },
+    {
+      "value": 5,
+      "name": "Saboteur",
+      "faction": "Rebellion",
+      "type": "instant",
+      "ability": "Your opponent discards the top 2 cards of their deck.",
+      "verified": true,
+      "implemented": true
+    },
+    {
+      "value": 6,
+      "name": "Fortune Teller",
+      "faction": "Academy",
+      "type": "instant",
+      "ability": "In the next encounter, your opponent plays their card face up before you play your card.",
+      "verified": true,
+      "implemented": true,
+      "note": "Engine only sets a flag; the actual reveal-order sequencing belongs to the multiplayer/UI layer, not yet built."
+    },
+    {
+      "value": 7,
+      "name": "Palace Guard",
+      "faction": "Guild",
+      "type": "instant",
+      "ability": "Choose a faction. Your opponent may discard 1 card of the chosen faction from their hand. If they do not, add +7 influence to this card.",
+      "verified": true,
+      "implemented": true,
+      "note": "Confirmed 2026-08-05 from a photo of the real card. The opponent's decision (discard-or-not) is passed in already-resolved, same pattern as every other player-choice ability here.",
+      "verifiedSource": "card-photo-2026-08-05"
+    },
+    {
+      "value": 8,
+      "name": "Judge",
+      "faction": "Dynasty",
+      "type": "ongoing",
+      "ability": "You win all tied encounters, including upcoming ones.",
+      "verified": true,
+      "implemented": true,
+      "note": "Card face confirms 'Ties do not trigger abilities' — Judge activates only when it loses outright (not on its own tie), then retroactively claims already-tied PAST encounters (per the rulebook's worked example, p.7). If both players have an active Judge, each wins their own ties (net: no signet either way)."
+    },
+    {
+      "value": 9,
+      "name": "Ambusher",
+      "faction": "Rebellion",
+      "type": "instant",
+      "ability": "Choose a faction. Your opponent discards all cards of that faction from their hand.",
+      "verified": true,
+      "implemented": true,
+      "note": "Confirmed 2026-08-05 from a photo of the real card (from HAND, not deck — resolves the earlier secondary-source ambiguity).",
+      "verifiedSource": "card-photo-2026-08-05"
+    },
+    {
+      "value": 10,
+      "name": "Puppeteer",
+      "faction": "Academy",
+      "type": "instant",
+      "ability": "Discard the opposing card. Replace it with a card you randomly draw from your opponent's hand. Its ability is not triggered.",
+      "verified": true,
+      "implemented": true,
+      "note": "Confirmed 2026-08-05 from a photo of the real card — draws from the opponent's HAND, not their deck (earlier secondary sources said deck; that was wrong).",
+      "verifiedSource": "card-photo-2026-08-05"
+    },
+    {
+      "value": 11,
+      "name": "Clockmaker",
+      "faction": "Guild",
+      "type": "instant",
+      "ability": "Add +3 influence to your card in the previous encounter as well as to the next card you play. If there is no previous encounter, ignore the first part and resolve the second part as usual.",
+      "verified": true,
+      "implemented": true
+    },
+    {
+      "value": 12,
+      "name": "Treasurer",
+      "faction": "Dynasty",
+      "type": "ongoing",
+      "ability": "The card that wins the previous encounter is worth 1 additional signet.",
+      "verified": true,
+      "implemented": true,
+      "note": "CORRECTED 2026-08-05: earlier secondary-source text ('place an additional signet on this card, can target opponent's') was wrong — the real ability targets whichever card won the encounter immediately before Treasurer's own, no player choice involved. Rewritten as a fixed function, not a resolver factory.",
+      "verifiedSource": "card-photo-2026-08-05"
+    },
+    {
+      "value": 13,
+      "name": "Swamp Guardian",
+      "faction": "Rebellion",
+      "type": "instant",
+      "ability": "Take one of your other played cards back into your hand and discard its opposing card.",
+      "verified": true,
+      "implemented": true,
+      "note": "CORRECTED 2026-08-05: earlier secondary-source text ('draw 1 extra card at end of round') was wrong — likely conflated with a different card's clarification. Needs a player-chosen target (which past encounter); implemented as a resolver factory. Reclaimed encounters are excluded from countSignets entirely.",
+      "verifiedSource": "card-photo-2026-08-05"
+    },
+    {
+      "value": 14,
+      "name": "Magistra",
+      "faction": "Academy",
+      "type": "instant",
+      "ability": "Copy and activate the instant ability of one of your other played cards with the same or higher influence than this card.",
+      "verified": true,
+      "implemented": false,
+      "note": "Card face specifies INSTANT abilities only (engine doesn't yet enforce that restriction). Engine supports the copy mechanism via a resolver factory (src/cards/magistra.ts), but the web/CLI demo doesn't build a UI to pick the copied card, so it's wired as a no-op there."
+    },
+    {
+      "value": 15,
+      "name": "Inventor",
+      "faction": "Guild",
+      "type": "instant",
+      "ability": "Add +3 influence to any one card and -3 influence to any other card.",
+      "verified": true,
+      "implemented": true,
+      "note": "Needs two player-chosen targets; implemented as a resolver factory, not a fixed function."
+    },
+    {
+      "value": 16,
+      "name": "Djinn",
+      "faction": "Dynasty",
+      "type": "instant",
+      "ability": "You win the game.",
+      "verified": true,
+      "implemented": true
+    }
+  ],
+  "deckII": {
+    "note": "Out of scope for the current build (Deck I only, per project decision in plan.md). Only the cards the rulebook's clarification pages happened to cover are captured below — the other 8 of 16 are unsourced.",
+    "cards": [
+      { "value": 1, "name": "Poisoner", "ability": "If this card's or the opposing card's influence changes later in the game, this ability is not activated again.", "verified": true },
+      { "value": 2, "name": "Kinesis Mage", "ability": "Move all modifiers and ongoing tokens from one of your played cards to one other of your played cards (no splitting; may target itself). Moving an ongoing token onto a card whose ability isn't currently active reactivates it immediately.", "verified": true },
+      { "value": 3, "name": "Envoy", "ability": "Place a modifier on the Envoy itself or on the opposing card.", "verified": true },
+      { "value": 4, "name": null, "ability": null, "verified": false },
+      { "value": 5, "name": null, "ability": null, "verified": false },
+      { "value": 6, "name": null, "ability": null, "verified": false },
+      { "value": 7, "name": "Prodigy", "ability": "May place a modifier on the Prodigy itself; all modifiers are always taken into account as usual.", "verified": true },
+      { "value": 8, "name": null, "ability": null, "verified": false },
+      { "value": 9, "name": "Blackmailer", "ability": "Opponent discards 2 cards from their hand before Phase 2 resolves (as many as they have if fewer than 2).", "verified": true },
+      { "value": 10, "name": "Illusionist", "ability": "Copy and resolve a chosen ability; any positional references in that ability resolve relative to the copied card's position, not the Illusionist's.", "verified": true },
+      { "value": 11, "name": null, "ability": null, "verified": false },
+      { "value": 12, "name": "Counselor", "ability": "Wins the previous encounter, even if it was a tie.", "verified": true },
+      { "value": 13, "name": null, "ability": null, "verified": false },
+      { "value": 14, "name": null, "ability": null, "verified": false },
+      { "value": 15, "name": "Mechanical Djinn", "ability": "If the 'following encounter' this card references gets discarded, the next-closest encounter (in direction of play) becomes its new following encounter.", "verified": true },
+      { "value": 16, "name": null, "ability": null, "verified": false }
+    ],
+    "unassignedNames": ["Engineer", "Successor", "Elemental", "Revolutionary", "Librarian", "Aristocrat", "Witch King", "Tax Collector"]
+  }
+}

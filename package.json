@@ -1,0 +1,12 @@
+{
+  "name": "duel-for-cardia",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "postinstall": "npm run build --workspace=@cardia/engine",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  }
+}
