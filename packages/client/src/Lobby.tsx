@@ -9,7 +9,7 @@ export function Lobby({ onCreate, onJoin }: LobbyProps) {
   const [code, setCode] = useState('');
 
   return (
-    <div>
+    <div className="lobby">
       <h1>Duel for Cardia</h1>
       <button onClick={onCreate}>Create game</button>
 

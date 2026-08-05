@@ -36,7 +36,7 @@ export function App() {
   // immediately after creating a room, so if this lived inside the "not yet
   // in a game" branch it would vanish before there was ever a chance to copy it.
   const roomLinkBanner = roomLink && (
-    <p>
+    <p className="room-link-banner">
       Share this link with your friend: <code>{roomLink}</code>
     </p>
   );
@@ -56,7 +56,7 @@ export function App() {
   const ownHand = game.players[slot].hand.filter((c): c is NonNullable<typeof c> => c !== null);
 
   return (
-    <div>
+    <div className="board">
       {roomLinkBanner}
       <GameBoard
         slot={slot}
@@ -67,7 +67,10 @@ export function App() {
         onSelectCard={selectCard}
         onPlayCard={handlePlayCard}
       />
-      <EncounterRow encounters={game.encounters} />
+      <div>
+        <div className="section-label">Encounter history</div>
+        <EncounterRow encounters={game.encounters} />
+      </div>
       <AbilityPrompt
         slot={slot}
         phase={phase}
