@@ -1,10 +1,22 @@
 import type { Card, PlayerId } from '@cardia/engine';
+import { CARD_ABILITY_TEXT } from './card-text.js';
+
+export interface FilteredPlayedCard {
+  card: Card;
+  owner: PlayerId;
+  /** Present on the real wire payload even though earlier versions of this type omitted them. */
+  modifiers?: number[];
+  ongoingTokens?: string[];
+  extraSignets?: number;
+}
 
 export interface FilteredEncounter {
-  cardA: { card: Card; owner: PlayerId };
-  cardB: { card: Card; owner: PlayerId };
+  cardA: FilteredPlayedCard;
+  cardB: FilteredPlayedCard;
   signetHolder: PlayerId | null;
   reclaimedBy?: PlayerId;
+  forcedTie?: boolean;
+  discarded?: boolean;
 }
 
 export interface FilteredGame {
@@ -16,6 +28,8 @@ export interface FilteredGame {
 export interface GameBoardProps {
   slot: PlayerId;
   phase: string;
+  /** Plain-English description of the current phase, computed by describePhase() in App.tsx. Falls back to `phase` if omitted. */
+  phaseDescription?: string;
   game: FilteredGame;
   selectedCardIndex: number | null;
   onSelectCard: (index: number) => void;
@@ -26,7 +40,7 @@ function countSignets(game: FilteredGame, player: PlayerId): number {
   return game.encounters.filter((e) => e.signetHolder === player).length;
 }
 
-export function GameBoard({ slot, phase, game, selectedCardIndex, onSelectCard, onPlayCard }: GameBoardProps) {
+export function GameBoard({ slot, phase, phaseDescription, game, selectedCardIndex, onSelectCard, onPlayCard }: GameBoardProps) {
   const opponent: PlayerId = slot === 'A' ? 'B' : 'A';
   const ownHand = game.players[slot].hand;
   const opponentHand = game.players[opponent].hand;
@@ -48,9 +62,14 @@ export function GameBoard({ slot, phase, game, selectedCardIndex, onSelectCard, 
       <div aria-label="your hand">
         {ownHand.map((card, i) =>
           card ? (
-            <button key={i} onClick={() => onSelectCard(i)} aria-pressed={selectedCardIndex === i}>
-              {card.name} ({card.value})
-            </button>
+            <div key={i}>
+              <button onClick={() => onSelectCard(i)} aria-pressed={selectedCardIndex === i}>
+                {card.name} ({card.value})
+              </button>
+              <div>
+                <small>{CARD_ABILITY_TEXT[card.value] ?? ''}</small>
+              </div>
+            </div>
           ) : null,
         )}
       </div>
@@ -59,7 +78,7 @@ export function GameBoard({ slot, phase, game, selectedCardIndex, onSelectCard, 
         Play
       </button>
 
-      <div>Phase: {phase}</div>
+      <div>Phase: {phaseDescription ?? phase}</div>
 
       {game.winner && (
         <div role="status">{game.winner === 'draw' ? 'The game is a draw.' : game.winner === slot ? 'You win!' : 'You lose.'}</div>

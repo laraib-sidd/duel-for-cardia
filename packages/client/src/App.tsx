@@ -4,6 +4,7 @@ import { Lobby } from './Lobby.js';
 import { GameBoard, type FilteredGame } from './GameBoard.js';
 import { EncounterRow } from './EncounterRow.js';
 import { AbilityPrompt } from './AbilityPrompt.js';
+import { describePhase } from './phase-text.js';
 import { createMatch, joinMatch, playCard, chooseTarget, respond } from './connection.js';
 
 export function App() {
@@ -51,6 +52,7 @@ export function App() {
 
   const game = roomState.game as FilteredGame;
   const phase = typeof roomState.value === 'string' ? roomState.value : JSON.stringify(roomState.value);
+  const phaseDescription = describePhase(roomState.value, game, slot);
   const ownHand = game.players[slot].hand.filter((c): c is NonNullable<typeof c> => c !== null);
 
   return (
@@ -59,6 +61,7 @@ export function App() {
       <GameBoard
         slot={slot}
         phase={phase}
+        phaseDescription={phaseDescription}
         game={game}
         selectedCardIndex={selectedCardIndex}
         onSelectCard={selectCard}
