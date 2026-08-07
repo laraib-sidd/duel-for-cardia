@@ -1,4 +1,4 @@
-import type { Faction, GameState } from '@cardia/engine';
+import type { Faction, GameState } from './types.js';
 
 /** Machine context: the engine's GameState plus transient per-round choices the machine tracks between events. */
 export interface MatchContext {

@@ -1,4 +1,5 @@
-import { DECK_I, type Card, type GameState } from '@cardia/engine';
+import { DECK_I } from './deck.js';
+import type { Card, GameState } from './types.js';
 
 function shuffled(cards: Card[]): Card[] {
   const copy = [...cards];

@@ -1,18 +1,16 @@
 import { assign, createMachine } from 'xstate';
+import { activatePhase2 } from './ability.js';
 import {
-  activatePhase2,
   checkEndOfRoundWin,
   checkPhase1Win,
-  deckIResolvers,
-  endRound,
-  loserOf,
-  makePalaceGuardResolver,
-  makePuppeteerResolver,
-  resolveEncounter,
-  type Faction,
-  type GameState,
-  type PlayedCard,
-} from '@cardia/engine';
+} from './win-conditions.js';
+import { deckIResolvers } from './cards/index.js';
+import { makePalaceGuardResolver } from './cards/palace-guard.js';
+import { makePuppeteerResolver } from './cards/puppeteer.js';
+import { endRound } from './end-round.js';
+import { loserOf } from './ability.js';
+import { resolveEncounter } from './encounter.js';
+import type { Faction, GameState, PlayedCard } from './types.js';
 import { initialContext, type MatchContext } from './context.js';
 import { applyAbilityChoice, type ChooseTargetEvent } from './apply-choice.js';
 

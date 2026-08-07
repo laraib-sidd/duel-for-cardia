@@ -1,15 +1,12 @@
-import {
-  activatePhase2,
-  deckIResolvers,
-  loserOf,
-  makeAmbusherResolver,
-  makeInventorResolver,
-  makeMagistraResolver,
-  makeSwampGuardianResolver,
-  makeVoidMageResolver,
-  type Faction,
-  type GameState,
-} from '@cardia/engine';
+import { activatePhase2 } from './ability.js';
+import { deckIResolvers } from './cards/index.js';
+import { loserOf } from './ability.js';
+import { makeAmbusherResolver } from './cards/ambusher.js';
+import { makeInventorResolver } from './cards/inventor.js';
+import { makeMagistraResolver } from './cards/magistra.js';
+import { makeSwampGuardianResolver } from './cards/swamp-guardian.js';
+import { makeVoidMageResolver } from './cards/void-mage.js';
+import type { Faction, GameState } from './types.js';
 
 export interface ChooseTargetEvent {
   type: 'CHOOSE_TARGET';

@@ -1,8 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import { createActor, type Actor } from 'xstate';
-import type { GameState, PlayerId } from '@cardia/engine';
-import { createMatchMachine } from './machine.js';
-import { newMatchState } from './match-state.js';
+import { createMatchMachine, newMatchState, type GameState, type PlayerId } from '@cardia/engine';
 
 type MatchActor = Actor<ReturnType<typeof createMatchMachine>>;
 

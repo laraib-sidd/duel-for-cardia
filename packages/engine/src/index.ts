@@ -6,6 +6,12 @@ export * from './ability.js';
 export * from './win-conditions.js';
 export * from './end-round.js';
 
+export * from './context.js';
+export * from './apply-choice.js';
+export * from './match-state.js';
+export * from './machine.js';
+export * from './ai-opponent.js';
+
 export * from './cards/index.js';
 export * from './cards/hired-blade.js';
 export * from './cards/void-mage.js';
