@@ -80,8 +80,10 @@ export class AiOpponent {
     }
 
     // awaitingPlay (a parallel region): this AI plays whenever its own region is waiting.
+    // The parallel child states are named playerA/playerB (see machine.ts), not A/B.
     if (typeof value === 'object' && value !== null && 'awaitingPlay' in value) {
-      const mine = (value as { awaitingPlay: Record<PlayerId, string> }).awaitingPlay[this.slot];
+      const sub = (value as { awaitingPlay: Record<'playerA' | 'playerB', string> }).awaitingPlay;
+      const mine = this.slot === 'A' ? sub.playerA : sub.playerB;
       if (mine !== 'waiting') return false;
       const hand = game.players[this.slot].hand;
       if (hand.length === 0) return false;

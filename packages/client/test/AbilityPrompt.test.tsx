@@ -15,7 +15,7 @@ function encounterWith(loserValue: number, loserOwner: 'A' | 'B', loserName: str
 
 function makeGame(encounters: FilteredGame['encounters']): FilteredGame {
   return {
-    players: { A: { hand: [], discard: [] }, B: { hand: [], discard: [] } },
+    players: { A: { hand: [], deck: [], discard: [] }, B: { hand: [], deck: [], discard: [] } },
     encounters,
     winner: null,
   };

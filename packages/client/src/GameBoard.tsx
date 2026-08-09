@@ -1,5 +1,11 @@
+import { useEffect, useRef, useState } from 'react';
 import type { Card, PlayerId } from '@cardia/engine';
 import { CARD_ABILITY_TEXT } from './card-text.js';
+import { PlayArea } from './PlayArea.js';
+import { CardTooltip } from './CardTooltip.js';
+import { measureRect } from './animation/flip.js';
+import { setPendingFlipOrigin } from './animation/flip-origin.js';
+import { playSound } from './sound.js';
 
 export interface FilteredPlayedCard {
   card: Card;
@@ -20,7 +26,7 @@ export interface FilteredEncounter {
 }
 
 export interface FilteredGame {
-  players: Record<PlayerId, { hand: (Card | null)[]; discard: Card[] }>;
+  players: Record<PlayerId, { hand: (Card | null)[]; deck: Card[]; discard: Card[] }>;
   encounters: FilteredEncounter[];
   winner: PlayerId | 'draw' | null;
 }
@@ -34,6 +40,10 @@ export interface GameBoardProps {
   selectedCardIndex: number | null;
   onSelectCard: (index: number) => void;
   onPlayCard: (index: number) => void;
+  /** Shown on the game-over overlay (Rematch). No-op when absent. */
+  onRematch?: () => void;
+  /** Shown on the game-over overlay (Exit to lobby). No-op when absent. */
+  onExit?: () => void;
 }
 
 function countSignets(game: FilteredGame, player: PlayerId): number {
@@ -44,12 +54,47 @@ function factionClass(faction: string | undefined): string {
   return faction ? faction.toLowerCase() : '';
 }
 
-export function GameBoard({ slot, phase, phaseDescription, game, selectedCardIndex, onSelectCard, onPlayCard }: GameBoardProps) {
+export function GameBoard({ slot, phase, phaseDescription, game, selectedCardIndex, onSelectCard, onPlayCard, onRematch, onExit }: GameBoardProps) {
   const opponent: PlayerId = slot === 'A' ? 'B' : 'A';
   const ownHand = game.players[slot].hand;
   const opponentHand = game.players[opponent].hand;
   const isYourTurn = phase === 'awaitingPlay' || (typeof phase === 'string' && phase.includes('awaitingPlay'));
   const selectedCard = selectedCardIndex !== null ? ownHand[selectedCardIndex] : null;
+  const round = game.encounters.length;
+  const handCardRefs = useRef(new Map<number, HTMLDivElement>());
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
+  // Encounter resolution sound (win / lose / none for a tie).
+  const prevEncounterCount = useRef(game.encounters.length);
+  useEffect(() => {
+    if (game.encounters.length > prevEncounterCount.current) {
+      const last = game.encounters[game.encounters.length - 1];
+      if (last.signetHolder === slot) playSound('win');
+      else if (last.signetHolder !== null) playSound('lose');
+      // tie (signetHolder === null): no sound, by design
+    }
+    prevEncounterCount.current = game.encounters.length;
+  }, [game.encounters.length, slot]);
+
+  // Game-over sound, fired exactly once when winner becomes non-null.
+  const gameOverFired = useRef(false);
+  useEffect(() => {
+    if (game.winner && !gameOverFired.current) {
+      gameOverFired.current = true;
+      playSound('gameOver');
+    }
+    if (!game.winner) gameOverFired.current = false;
+  }, [game.winner]);
+
+  const handlePlayButtonClick = () => {
+    if (selectedCardIndex === null) return;
+    const card = ownHand[selectedCardIndex];
+    if (card) {
+      const el = handCardRefs.current.get(card.value);
+      if (el) setPendingFlipOrigin(measureRect(el));
+    }
+    onPlayCard(selectedCardIndex);
+  };
 
   return (
     <>
@@ -58,13 +103,15 @@ export function GameBoard({ slot, phase, phaseDescription, game, selectedCardInd
           <div className={`score-side ${slot === 'A' ? 'you' : 'opponent'}`}>
             <div className="label">{slot === 'A' ? 'You' : 'Opponent'}</div>
             <div className="value">{`A: ${countSignets(game, 'A')}`}</div>
+            <div className="deck-count">{game.players.A.deck.length} in deck</div>
           </div>
           <div className="score-divider" />
           <div className={`score-side ${slot === 'B' ? 'you' : 'opponent'}`}>
             <div className="label">{slot === 'B' ? 'You' : 'Opponent'}</div>
             <div className="value">{`B: ${countSignets(game, 'B')}`}</div>
+            <div className="deck-count">{game.players.B.deck.length} in deck</div>
           </div>
-          <div className="score-target">first to 5 signets wins</div>
+          <div className="score-target">first to 5 signets wins · Encounter {round}</div>
         </div>
 
         <div className={`phase-banner ${isYourTurn ? 'your-turn' : ''}`}>
@@ -84,31 +131,64 @@ export function GameBoard({ slot, phase, phaseDescription, game, selectedCardInd
         </div>
       </div>
 
+      <PlayArea
+        slot={slot}
+        encounter={game.encounters[game.encounters.length - 1] ?? null}
+        animationKey={game.encounters.length}
+      />
+
       <div>
         <div className="section-label">Your hand</div>
         <div aria-label="your hand" className="your-hand">
           {ownHand.map((card, i) =>
             card ? (
-              <div key={i} className={`hand-card ${selectedCardIndex === i ? 'selected' : ''}`}>
-                <button aria-pressed={selectedCardIndex === i} onClick={() => onSelectCard(i)}>
-                  {card.name} ({card.value})
-                </button>
+              <div
+                key={card.value}
+                role="button"
+                tabIndex={0}
+                aria-pressed={selectedCardIndex === i}
+                className={`hand-card ${selectedCardIndex === i ? 'selected' : ''}`}
+                ref={(el) => {
+                  if (el) handCardRefs.current.set(card.value, el);
+                  else handCardRefs.current.delete(card.value);
+                }}
+                onClick={() => onSelectCard(i)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectCard(i);
+                  }
+                }}
+                onMouseEnter={() => setHoveredIndex(i)}
+                onMouseLeave={() => setHoveredIndex(null)}
+                onFocus={() => setHoveredIndex(i)}
+                onBlur={() => setHoveredIndex(null)}
+              >
+                <span className="card-name-line">{card.name} ({card.value})</span>
                 <div className="card-top">
                   {card.faction && <span className={`faction-badge ${factionClass(card.faction)}`}>{card.faction}</span>}
-                </div>
-                <div className="card-ability">
-                  <small>{CARD_ABILITY_TEXT[card.value] ?? ''}</small>
                 </div>
               </div>
             ) : null,
           )}
         </div>
 
+        {/* Tooltips render OUTSIDE .hand-card (which has a hover transform) — a transformed
+            ancestor would make the fixed-position tooltip position relative to the card, not
+            the viewport. */}
+        {hoveredIndex !== null && ownHand[hoveredIndex] && (
+          <CardTooltip
+            anchorRef={{ current: handCardRefs.current.get(ownHand[hoveredIndex]!.value) ?? null }}
+            visible
+            abilityText={CARD_ABILITY_TEXT[ownHand[hoveredIndex]!.value] ?? ''}
+          />
+        )}
+
         <div className="play-button-row">
           <button
             className="play-button"
             disabled={selectedCardIndex === null}
-            onClick={() => onPlayCard(selectedCardIndex!)}
+            onClick={handlePlayButtonClick}
           >
             {selectedCard ? `Play ${selectedCard.name}` : 'Play'}
           </button>
@@ -123,6 +203,18 @@ export function GameBoard({ slot, phase, phaseDescription, game, selectedCardInd
             </div>
             <div className="game-over-sub" role="status">
               {game.winner === 'draw' ? 'The game is a draw.' : game.winner === slot ? 'You win!' : 'You lose.'}
+            </div>
+            <div className="game-over-actions">
+              {onRematch && (
+                <button className="game-over-button primary" onClick={onRematch}>
+                  Rematch
+                </button>
+              )}
+              {onExit && (
+                <button className="game-over-button" onClick={onExit}>
+                  Exit to lobby
+                </button>
+              )}
             </div>
           </div>
         </div>

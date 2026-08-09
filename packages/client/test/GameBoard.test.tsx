@@ -6,8 +6,8 @@ import { GameBoard, type FilteredGame } from '../src/GameBoard.js';
 function makeGame(overrides: Partial<FilteredGame> = {}): FilteredGame {
   return {
     players: {
-      A: { hand: [{ value: 15, name: 'Inventor' }, { value: 3, name: 'Surgeon' }], discard: [] },
-      B: { hand: [null, null, null], discard: [] },
+      A: { hand: [{ value: 15, name: 'Inventor' }, { value: 3, name: 'Surgeon' }], deck: [], discard: [] },
+      B: { hand: [null, null, null], deck: [], discard: [] },
     },
     encounters: [],
     winner: null,
@@ -49,7 +49,7 @@ describe('GameBoard', () => {
       <GameBoard slot="A" phase="awaitingPlay" game={makeGame()} selectedCardIndex={null} onSelectCard={vi.fn()} onPlayCard={vi.fn()} />,
     );
 
-    expect(screen.getByRole('button', { name: /play/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^play/i })).toBeDisabled();
   });
 
   test('clicking Play with a selected card calls onPlayCard with that index', async () => {
@@ -58,9 +58,22 @@ describe('GameBoard', () => {
       <GameBoard slot="A" phase="awaitingPlay" game={makeGame()} selectedCardIndex={1} onSelectCard={vi.fn()} onPlayCard={onPlayCard} />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: /play/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^play/i }));
 
     expect(onPlayCard).toHaveBeenCalledWith(1);
+  });
+
+  test('hovering a hand card reveals its ability text; leaving hides it', async () => {
+    render(
+      <GameBoard slot="A" phase="awaitingPlay" game={makeGame()} selectedCardIndex={null} onSelectCard={vi.fn()} onPlayCard={vi.fn()} />,
+    );
+    const card = screen.getByText(/Inventor/).closest('.hand-card')!;
+    const abilityText = 'Add +3 influence to any one card and -3 influence to any other card.';
+    expect(screen.queryByText(abilityText)).toBeNull();
+    await userEvent.hover(card);
+    expect(screen.getByText(abilityText)).toBeInTheDocument();
+    await userEvent.unhover(card);
+    expect(screen.queryByText(abilityText)).toBeNull();
   });
 
   test('shows the current signet count for both players', () => {

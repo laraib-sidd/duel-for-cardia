@@ -1,23 +1,10 @@
 import type { FilteredEncounter, FilteredPlayedCard } from './GameBoard.js';
 import { CARD_ABILITY_TEXT } from './card-text.js';
 import { loserOwner } from './game-helpers.js';
+import { valueLabel, factionClass } from './card-render-helpers.js';
 
 export interface EncounterRowProps {
   encounters: FilteredEncounter[];
-}
-
-function effectiveInfluence(pc: FilteredPlayedCard): number {
-  const modifierSum = (pc.modifiers ?? []).reduce((total, m) => total + m, 0);
-  return pc.card.value + modifierSum;
-}
-
-function valueLabel(pc: FilteredPlayedCard): string {
-  const effective = effectiveInfluence(pc);
-  return effective !== pc.card.value ? `${pc.card.value} → ${effective}` : `${pc.card.value}`;
-}
-
-function factionClass(faction: string | undefined): string {
-  return faction ? faction.toLowerCase() : '';
 }
 
 function MiniCard({ pc, isWinner }: { pc: FilteredPlayedCard; isWinner: boolean }) {
@@ -34,9 +21,12 @@ function MiniCard({ pc, isWinner }: { pc: FilteredPlayedCard; isWinner: boolean 
 export function EncounterRow({ encounters }: EncounterRowProps) {
   if (encounters.length === 0) return null;
 
+  // Newest encounter on top (timeline read order), via reverse iteration.
+  const ordered = [...encounters].reverse();
+
   return (
     <div aria-label="encounter row" className="encounter-row">
-      {encounters.map((e, i) => {
+      {ordered.map((e, i) => {
         const loser = loserOwner(e);
         const loserCard = loser === null ? null : e.cardA.owner === loser ? e.cardA.card : e.cardB.card;
         const abilityText = loserCard ? CARD_ABILITY_TEXT[loserCard.value] : null;

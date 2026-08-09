@@ -20,6 +20,10 @@
   --dynasty: #9a6fd6;
   --dynasty-bg: rgba(154, 111, 214, 0.16);
 
+  --space-sm: 12px;
+  --space-md: 20px;
+  --space-lg: 32px;
+
   font-family: 'Georgia', 'Iowan Old Style', serif;
 }
 
@@ -37,10 +41,50 @@ body {
 .board {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 24px;
+  padding: var(--space-md);
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* ---------- App header (shared chrome) ---------- */
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.app-header {
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--space-md) var(--space-md) 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.app-header-title {
+  font-family: 'Georgia', serif;
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: bold;
+}
+.app-header-actions {
+  display: flex;
+  gap: 8px;
+}
+.app-header-icon {
+  background: var(--bg-panel-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+.app-header-icon:hover {
+  border-color: var(--accent);
 }
 
 .room-link-banner {
@@ -55,43 +99,100 @@ body {
 /* ---------- Lobby ---------- */
 .lobby {
   max-width: 420px;
-  margin: 80px auto;
-  padding: 32px;
+  margin: var(--space-lg) auto;
+  padding: var(--space-lg);
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: 14px;
   text-align: center;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
-.lobby h1 {
-  font-family: 'Georgia', serif;
-  color: var(--accent);
-  margin-top: 0;
+.lobby-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.lobby button {
+.lobby-primary {
+  display: block;
+  width: 100%;
   background: var(--accent);
   color: #1b1508;
   border: none;
   font-weight: bold;
   font-size: 15px;
-  padding: 10px 28px;
+  padding: 12px 28px;
   border-radius: 999px;
   cursor: pointer;
-  margin: 8px 0;
+}
+.lobby-primary:disabled {
+  background: #3a3d47;
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+.lobby-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.lobby-divider::before,
+.lobby-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.lobby-join {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.lobby-join-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  width: 100%;
 }
 .lobby input {
+  flex: 1;
+  min-width: 0;
   background: var(--bg-panel-raised);
   border: 1px solid var(--border);
   color: var(--text);
   padding: 8px 12px;
   border-radius: 8px;
-  margin: 0 8px;
+}
+.lobby input:disabled {
+  opacity: 0.5;
 }
 .lobby label {
   display: block;
   font-size: 12px;
   color: var(--text-faint);
-  margin-top: 20px;
+}
+.lobby-join-btn {
+  background: var(--bg-panel-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-weight: bold;
+  font-size: 14px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.lobby-join-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.lobby-static-notice {
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-top: 6px;
+  max-width: 300px;
 }
 
 /* ---------- Top bar: scoreboard + phase ---------- */
@@ -211,9 +312,10 @@ body {
 /* ---------- Section labels ---------- */
 .section-label {
   font-size: 11px;
+  font-weight: bold;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--text-faint);
+  color: var(--accent);
   margin: 0 0 8px 2px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
@@ -237,16 +339,15 @@ body {
   font-size: 20px;
 }
 
-/* ---------- Encounter row ---------- */
+/* ---------- Encounter history (vertical timeline) ---------- */
 .encounter-row {
   display: flex;
-  gap: 14px;
-  overflow-x: auto;
+  flex-direction: column;
+  gap: 10px;
   padding: 8px 2px 14px 2px;
 }
 
 .encounter-pair {
-  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -254,7 +355,6 @@ body {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px;
-  min-width: 200px;
 }
 
 .encounter-cards {
@@ -360,6 +460,17 @@ body {
 .hand-card:hover {
   transform: translateY(-4px);
   border-color: #454b5e;
+}
+
+.hand-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card-name-line {
+  font-size: 14px;
+  font-weight: bold;
+  color: var(--text);
 }
 
 .hand-card.selected {
@@ -572,4 +683,369 @@ body {
   color: var(--text-dim);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   text-align: center;
+}
+
+.game-over-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.game-over-button {
+  background: var(--bg-panel-raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+
+.game-over-button:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.game-over-button.primary {
+  background: var(--accent);
+  color: #1b1508;
+  border-color: var(--accent);
+}
+
+/* Deck counts shown under each score */
+.deck-count {
+  font-size: 10px;
+  color: var(--text-faint);
+  margin-top: 2px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.card-tooltip {
+  position: fixed;
+  z-index: 45; /* below .modal-overlay's 50 — tooltips never outrank an open ability modal */
+  max-width: 260px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-panel-raised);
+  border: 1px solid var(--accent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.4;
+  pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+/* Rules modal */
+.rules-modal-panel {
+  max-width: 520px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.rules-modal-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.rules-tab {
+  flex: 1;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.rules-tab.active {
+  background: var(--accent);
+  color: #1b1508;
+  border-color: var(--accent);
+}
+
+.rules-howto,
+.rules-cards {
+  overflow-y: auto;
+  flex: 1;
+  text-align: left;
+}
+
+.rules-howto section {
+  margin-bottom: 14px;
+}
+
+.rules-howto h3 {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 4px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.rules-howto p {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.rules-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rules-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.rules-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.rules-card-name {
+  font-weight: bold;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.rules-card-faction {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 12px;
+  text-transform: uppercase;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.rules-card-faction.rebellion { background: var(--rebellion-bg); color: var(--rebellion); }
+.rules-card-faction.academy { background: var(--academy-bg); color: var(--academy); }
+.rules-card-faction.guild { background: var(--guild-bg); color: var(--guild); }
+.rules-card-faction.dynasty { background: var(--dynasty-bg); color: var(--dynasty); }
+
+.rules-card-value {
+  margin-left: auto;
+  font-weight: bold;
+  color: var(--text-faint);
+}
+
+.rules-card-ability {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.4;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.rules-modal-close {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.rules-modal-close button {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 8px 24px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.rules-modal-close button:hover {
+  border-color: var(--accent);
+}
+
+/* ---------- Play Area (active battlefield) ---------- */
+.play-area {
+  margin: 18px 0;
+  padding: 20px 16px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(217, 180, 94, 0.05), transparent);
+  border: 1px solid var(--border);
+  min-height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.play-area-empty {
+  color: var(--text-faint);
+  font-size: 13px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-style: italic;
+}
+
+.play-area-cards {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.play-area-vs {
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 0.12em;
+  color: var(--text-faint);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.play-area-card {
+  width: 180px;
+  padding: 16px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel-raised);
+  text-align: center;
+  position: relative;
+  transform-origin: center;
+  animation: cardFlyIn 320ms ease-out;
+}
+
+.play-area-card.rebellion { box-shadow: 0 0 0 1px rgba(208, 71, 90, 0.35); }
+.play-area-card.academy { box-shadow: 0 0 0 1px rgba(76, 143, 214, 0.35); }
+.play-area-card.guild { box-shadow: 0 0 0 1px rgba(217, 180, 94, 0.35); }
+.play-area-card.dynasty { box-shadow: 0 0 0 1px rgba(154, 111, 214, 0.35); }
+
+.play-area-card.winner {
+  border-color: var(--accent);
+  animation: cardFlyIn 320ms ease-out, winnerPulse 500ms ease-out 320ms;
+}
+
+.play-area-crown {
+  position: absolute;
+  top: -14px;
+  right: -8px;
+  font-size: 20px;
+}
+
+.play-area-card-name {
+  font-size: 15px;
+  font-weight: bold;
+  color: var(--text);
+  margin-top: 6px;
+}
+
+.play-area-card-value {
+  font-size: 24px;
+  font-weight: bold;
+  color: var(--text);
+  margin-top: 2px;
+}
+
+.play-area-card-ability {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  line-height: 1.4;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.play-area-outcome {
+  width: 100%;
+  text-align: center;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.play-area-ability-note {
+  margin-top: 6px;
+  color: var(--text-faint);
+}
+
+@keyframes cardFlyIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes winnerPulse {
+  0% {
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px var(--accent), 0 0 24px rgba(217, 180, 94, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play-area-card,
+  .play-area-card.winner {
+    animation: none !important;
+  }
+}
+
+/* ---------- Responsive / mobile layout ---------- */
+@media (max-width: 720px) {
+  .board {
+    max-width: 100%;
+    padding: 12px;
+  }
+  .hand-card {
+    width: 112px;
+  }
+  .play-area-card {
+    width: 130px;
+  }
+}
+
+@media (max-width: 480px) {
+  .your-hand,
+  .opponent-hand {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 8px; /* room for a visible scrollbar / thumb-scroll affordance */
+  }
+  .play-area-cards {
+    flex-direction: column;
+  }
+  .play-area-vs {
+    order: 2; /* sits between the two stacked cards, not above both */
+  }
+  .lobby {
+    padding: var(--space-sm);
+  }
+  .lobby-join-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .app-header-title {
+    font-size: 16px;
+  }
 }
