@@ -47,7 +47,13 @@ export interface GameBoardProps {
 }
 
 function countSignets(game: FilteredGame, player: PlayerId): number {
-  return game.encounters.filter((e) => e.signetHolder === player).length;
+  return game.encounters.reduce((total, e) => {
+    if (e.discarded || e.reclaimedBy) return total;
+    const won = e.signetHolder === player ? 1 : 0;
+    const extraA = e.cardA.owner === player ? e.cardA.extraSignets ?? 0 : 0;
+    const extraB = e.cardB.owner === player ? e.cardB.extraSignets ?? 0 : 0;
+    return total + won + extraA + extraB;
+  }, 0);
 }
 
 function factionClass(faction: string | undefined): string {

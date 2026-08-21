@@ -10,9 +10,11 @@ import { makePuppeteerResolver } from './cards/puppeteer.js';
 import { endRound } from './end-round.js';
 import { loserOf } from './ability.js';
 import { resolveEncounter } from './encounter.js';
+import { settleAllEncounters } from './settle.js';
+import type { AbilityChoice } from './ability-choices.js';
 import type { Faction, GameState, PlayedCard } from './types.js';
 import { initialContext, type MatchContext } from './context.js';
-import { applyAbilityChoice, type ChooseTargetEvent } from './apply-choice.js';
+import { applyAbilityChoice, isLegalAbilityChoice, type ChooseTargetEvent } from './apply-choice.js';
 
 type RespondEvent = { type: 'RESPOND'; payload: { discardsHandIndex: number | null } };
 type MatchEvent =
@@ -162,20 +164,31 @@ export function createMatchMachine(initialGame: GameState) {
           CHOOSE_TARGET: [
             {
               target: 'awaitingOpponentResponse',
-              guard: ({ context }) => currentLoserValue(context.game) === PALACE_GUARD_VALUE,
+              guard: ({ context, event }) => {
+                const payload = (event as { payload: AbilityChoice }).payload;
+                return currentLoserValue(context.game) === PALACE_GUARD_VALUE && payload.type === 'palace-guard-faction';
+              },
               actions: assign({
-                pendingPalaceGuardFaction: ({ event }) => (event as { payload: { faction: Faction } }).payload.faction,
+                pendingPalaceGuardFaction: ({ event }) => {
+                  const payload = (event as { payload: AbilityChoice }).payload;
+                  return payload.type === 'palace-guard-faction' ? payload.faction : null;
+                },
               }),
             },
             {
               target: 'resolve',
-              actions: assign(({ context, event }) => ({
-                game: applyAbilityChoice(context.game, context.game.encounters.length - 1, event as ChooseTargetEvent).game,
-              })),
+              guard: ({ context, event }) =>
+                isLegalAbilityChoice(context.game, context.game.encounters.length - 1, (event as { payload: AbilityChoice }).payload),
+              actions: assign(({ context, event }) => {
+                const res = applyAbilityChoice(context.game, context.game.encounters.length - 1, event as ChooseTargetEvent);
+                // Rejected/invalid requests leave the state untouched; resolved ones apply.
+                return { game: res.status === 'resolved' ? res.game : context.game };
+              }),
             },
           ],
         },
-        // Least-powerful default: no choice ever gets applied. The game state is untouched.
+        // Least-powerful default: if the loser needs a choice but none is made,
+        // resolve to the fullest legal extent using the default legal choice.
         after: { 120_000: 'resolve' },
       },
       awaitingOpponentResponse: {
@@ -198,9 +211,14 @@ export function createMatchMachine(initialGame: GameState) {
         },
       },
       resolve: {
-        entry: assign(({ context }) => ({
-          game: activatePhase2(resolvePuppeteerIfPresent(context.game), deckIResolvers),
-        })),
+        entry: assign(({ context }) => {
+          // Apply the current encounter's losing-card ability (including Puppeteer's
+          // server-rolled replacement), then settle every affected encounter so
+          // retroactive influence/token changes move signets correctly. Settlement is
+          // non-triggering — a past card that newly loses never fires its own ability.
+          const afterAbility = activatePhase2(resolvePuppeteerIfPresent(context.game), deckIResolvers);
+          return { game: settleAllEncounters(afterAbility, 'phase-2-ability').game };
+        }),
         always: [
           { target: 'gameOver', guard: ({ context }) => context.game.winner !== null },
           { target: 'roundEnd' },

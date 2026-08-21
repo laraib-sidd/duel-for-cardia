@@ -8,7 +8,7 @@ import type { GameState, PlayerId } from './types.js';
  */
 export function countSignets(state: GameState, player: PlayerId): number {
   return state.encounters.reduce((total, slot) => {
-    if (slot.reclaimedBy) return total;
+    if (slot.reclaimedBy || slot.discarded) return total;
     const wonThisEncounter = slot.signetHolder === player ? 1 : 0;
     const extraA = slot.cardA.owner === player ? slot.cardA.extraSignets ?? 0 : 0;
     const extraB = slot.cardB.owner === player ? slot.cardB.extraSignets ?? 0 : 0;

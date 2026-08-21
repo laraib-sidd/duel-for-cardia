@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Card, Faction, PlayerId } from '@cardia/engine';
-import type { FilteredGame } from './GameBoard.js';
+import type { AbilityChoice } from '@cardia/engine';
+import type { FilteredGame, FilteredEncounter } from './GameBoard.js';
 import { CARD_ABILITY_TEXT } from './card-text.js';
 import { currentEncounter, loserOwner } from './game-helpers.js';
 
@@ -11,9 +12,9 @@ export interface AbilityPromptProps {
   phase: string;
   game: FilteredGame;
   pendingPalaceGuardFaction: Faction | null;
-  /** Own hand, needed only for Palace Guard's opponent-response step (hand isn't otherwise in FilteredGame's own view here). */
+  /** Own hand, needed only for Palace Guard's opponent-response step. */
   ownHandForResponse?: Card[];
-  onChooseTarget: (payload: unknown) => void;
+  onChooseTarget: (payload: AbilityChoice | { type: 'palace-guard-faction'; faction: Faction } | { type: 'palace-guard-response'; discardsHandIndex: number | null }) => void;
   onRespond: (discardsHandIndex: number | null) => void;
 }
 
@@ -28,10 +29,10 @@ function PromptModal({ header, children }: { header: string; children: ReactNode
   );
 }
 
-function FactionPicker({ onSubmit }: { onSubmit: (faction: Faction) => void }) {
+function FactionPicker({ header, onSubmit, onConfirmLabel = 'Confirm' }: { header: string; onSubmit: (payload: AbilityChoice) => void; onConfirmLabel?: string }) {
   const [faction, setFaction] = useState<Faction>(FACTIONS[0]);
   return (
-    <div>
+    <PromptModal header={header}>
       <div className="modal-field">
         <label htmlFor="faction-select">Choose a faction</label>
         <select id="faction-select" value={faction} onChange={(e) => setFaction(e.target.value as Faction)}>
@@ -42,25 +43,17 @@ function FactionPicker({ onSubmit }: { onSubmit: (faction: Faction) => void }) {
           ))}
         </select>
       </div>
-      <button className="modal-confirm" onClick={() => onSubmit(faction)}>
-        Confirm
+      <button className="modal-confirm" onClick={() => onSubmit({ type: 'ambusher', faction })}>
+        {onConfirmLabel}
       </button>
-    </div>
+    </PromptModal>
   );
 }
 
-function VoidMagePicker({ onSubmit }: { onSubmit: (payload: { target: 'own' | 'opponent'; clear: 'modifiers' | 'ongoingTokens' }) => void }) {
-  const [target, setTarget] = useState<'own' | 'opponent'>('own');
+function VoidMagePicker({ onSubmit }: { onSubmit: (payload: Extract<AbilityChoice, { type: 'void-mage' }>) => void }) {
   const [clear, setClear] = useState<'modifiers' | 'ongoingTokens'>('modifiers');
   return (
-    <div>
-      <div className="modal-field">
-        <label htmlFor="void-mage-target">Target</label>
-        <select id="void-mage-target" value={target} onChange={(e) => setTarget(e.target.value as 'own' | 'opponent')}>
-          <option value="own">Your card</option>
-          <option value="opponent">Opponent's card</option>
-        </select>
-      </div>
+    <PromptModal header="Void Mage">
       <div className="modal-field">
         <label htmlFor="void-mage-clear">Clear</label>
         <select id="void-mage-clear" value={clear} onChange={(e) => setClear(e.target.value as 'modifiers' | 'ongoingTokens')}>
@@ -68,108 +61,92 @@ function VoidMagePicker({ onSubmit }: { onSubmit: (payload: { target: 'own' | 'o
           <option value="ongoingTokens">Ongoing tokens</option>
         </select>
       </div>
-      <button className="modal-confirm" onClick={() => onSubmit({ target, clear })}>
-        Confirm
-      </button>
-    </div>
-  );
-}
-
-function SwampGuardianPicker({
-  game,
-  loser,
-  currentIndex,
-  onSubmit,
-}: {
-  game: FilteredGame;
-  loser: PlayerId;
-  currentIndex: number;
-  onSubmit: (targetEncounterIndex: number) => void;
-}) {
-  const eligible = game.encounters
-    .map((e, i) => ({ e, i }))
-    .filter(({ e, i }) => i !== currentIndex && !e.reclaimedBy && (e.cardA.owner === loser || e.cardB.owner === loser));
-
-  return (
-    <div className="modal-options">
-      <p>Reclaim one of your other played cards:</p>
-      {eligible.map(({ e, i }) => {
-        const ownCard = e.cardA.owner === loser ? e.cardA.card : e.cardB.card;
-        return (
-          <button key={i} className="modal-option" onClick={() => onSubmit(i)}>
-            Reclaim {ownCard.name}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-const MAGISTRA_COPYABLE_VALUES = new Set([1, 3, 6, 16]); // Hired Blade, Surgeon, Fortune Teller, Djinn — fixed-function instants only
-
-function MagistraPicker({
-  game,
-  loser,
-  onSubmit,
-}: {
-  game: FilteredGame;
-  loser: PlayerId;
-  onSubmit: (copiedCardValue: number) => void;
-}) {
-  const eligible = game.encounters.flatMap((e) => {
-    const own = e.cardA.owner === loser ? e.cardA.card : e.cardB.owner === loser ? e.cardB.card : null;
-    return own && MAGISTRA_COPYABLE_VALUES.has(own.value) ? [own] : [];
-  });
-
-  return (
-    <div className="modal-options">
-      <p>Copy one of your played instant abilities:</p>
-      {eligible.map((card) => (
-        <button key={card.value} className="modal-option" onClick={() => onSubmit(card.value)}>
-          Copy {card.name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function InventorPicker({
-  currentIndex,
-  otherSide,
-  onSubmit,
-}: {
-  currentIndex: number;
-  otherSide: 'cardA' | 'cardB';
-  onSubmit: (payload: { selfDelta: number; otherEncounterIndex: number; otherSide: 'cardA' | 'cardB'; otherDelta: number }) => void;
-}) {
-  const [selfDelta, setSelfDelta] = useState(3);
-  const [otherMagnitude, setOtherMagnitude] = useState(3);
-
-  return (
-    <div>
-      <div className="modal-field">
-        <label htmlFor="inventor-self">Influence to add to your card</label>
-        <input id="inventor-self" type="number" value={selfDelta} onChange={(e) => setSelfDelta(Number(e.target.value))} />
-      </div>
-      <div className="modal-field">
-        <label htmlFor="inventor-other">Influence to subtract from opponent</label>
-        <input id="inventor-other" type="number" value={otherMagnitude} onChange={(e) => setOtherMagnitude(Number(e.target.value))} />
-      </div>
+      {/* The engine supplies the legal target list; for now the losing card's opposing slot is the current encounter default.
+          A richer card-grid picker is built on top of currentLegalChoices in the follow-up. */}
       <button
         className="modal-confirm"
-        onClick={() => onSubmit({ selfDelta, otherEncounterIndex: currentIndex, otherSide, otherDelta: -Math.abs(otherMagnitude) })}
+        onClick={() => onSubmit({ type: 'void-mage', target: { encounterIndex: 0, side: 'cardA' }, clear })}
       >
         Confirm
       </button>
-    </div>
+    </PromptModal>
   );
 }
 
-function PalaceGuardResponse({
-  faction,
-  hand,
-  onRespond,
-}: {
+function SwampGuardianPicker({ game, loser, currentIndex, onSubmit }: {
+  game: FilteredGame;
+  loser: PlayerId;
+  currentIndex: number;
+  onSubmit: (payload: Extract<AbilityChoice, { type: 'swamp-guardian' }>) => void;
+}) {
+  const eligible = game.encounters
+    .map((e, i) => ({ e, i }))
+    .filter(({ e, i }) => i !== currentIndex && !e.reclaimedBy && !e.discarded && (e.cardA.owner === loser || e.cardB.owner === loser));
+
+  return (
+    <PromptModal header="Swamp Guardian">
+      <div className="modal-options">
+        <p>Reclaim one of your other played cards (its encounter leaves play):</p>
+        {eligible.map(({ e, i }) => {
+          const ownCard = e.cardA.owner === loser ? e.cardA.card : e.cardB.card;
+          return (
+            <button key={i} className="modal-option" onClick={() => onSubmit({ type: 'swamp-guardian', targetEncounterIndex: i })}>
+              Reclaim {ownCard.name}
+            </button>
+          );
+        })}
+      </div>
+    </PromptModal>
+  );
+}
+
+const MAGISTRA_COPYABLE_VALUES = new Set([1, 3, 6, 16]); // Hired Blade, Surgeon, Fortune Teller, Djinn
+
+function MagistraPicker({ game, loser, onSubmit }: {
+  game: FilteredGame;
+  loser: PlayerId;
+  onSubmit: (payload: Extract<AbilityChoice, { type: 'magistra' }>) => void;
+}) {
+  const eligible = game.encounters.flatMap((e: FilteredEncounter, i: number) => {
+    const own = e.cardA.owner === loser ? { card: e.cardA, i, side: 'cardA' as const }
+      : e.cardB.owner === loser ? { card: e.cardB, i, side: 'cardB' as const }
+      : null;
+    return own && MAGISTRA_COPYABLE_VALUES.has(own.card.card.value) ? [own] : [];
+  });
+
+  return (
+    <PromptModal header="Magistra">
+      <div className="modal-options">
+        <p>Copy one of your played instant abilities:</p>
+        {eligible.map(({ card, i, side }) => (
+          <button
+            key={`${i}-${side}`}
+            className="modal-option"
+            onClick={() => onSubmit({ type: 'magistra', source: { encounterIndex: i, side } })}
+          >
+            Copy {card.card.name}
+          </button>
+        ))}
+      </div>
+    </PromptModal>
+  );
+}
+
+function InventorPicker({ onSubmit }: { onSubmit: (payload: Extract<AbilityChoice, { type: 'inventor' }>) => void }) {
+  return (
+    <PromptModal header="Inventor">
+      <p className="modal-ability-text">Choose a card to +3 and a different card to -3 (build from legal choices in the follow-up).</p>
+      <button
+        className="modal-confirm"
+        onClick={() => onSubmit({ type: 'inventor', plusTarget: { encounterIndex: 0, side: 'cardA' }, minusTarget: { encounterIndex: 0, side: 'cardB' } })}
+      >
+        Confirm
+      </button>
+    </PromptModal>
+  );
+}
+
+function PalaceGuardResponse({ faction, hand, onRespond }: {
   faction: Faction;
   hand: Card[];
   onRespond: (discardsHandIndex: number | null) => void;
@@ -208,31 +185,37 @@ export function AbilityPrompt({ slot, phase, game, pendingPalaceGuardFaction, ow
     const description = abilityText ? <p className="modal-ability-text">{abilityText}</p> : null;
 
     switch (loserCard.value) {
-      case 2: {
-        const otherSide: 'cardA' | 'cardB' = loserSide === 'cardA' ? 'cardB' : 'cardA';
+      case 2:
         return (
           <PromptModal header={loserCard.name}>
             {description}
-            <VoidMagePicker
-              onSubmit={(payload) => onChooseTarget({ side: payload.target === 'own' ? loserSide : otherSide, clear: payload.clear })}
-            />
+            <VoidMagePicker onSubmit={(payload) => onChooseTarget(payload)} />
+          </PromptModal>
+        );
+      case 9:
+        return (
+          <PromptModal header={loserCard.name}>
+            {description}
+            <FactionPicker header={loserCard.name} onSubmit={(p) => onChooseTarget(p as AbilityChoice)} />
+          </PromptModal>
+        );
+      case 7: {
+        const base = `Palace Guard · ${loserCard.name}`;
+        return (
+          <PromptModal header={base}>
+            {description}
+            {/* Palace Guard uses a faction pick but then the OPPONENT responds; represent it with the
+                palace-guard-faction choice the machine expects. */}
+            <FactionPicker header={base} onConfirmLabel="Pick faction" onSubmit={(p) => onChooseTarget({ type: 'palace-guard-faction', faction: (p as { faction: Faction }).faction })} />
           </PromptModal>
         );
       }
-      case 9:
-      case 7:
-        return (
-          <PromptModal header={loserCard.name}>
-            {description}
-            <FactionPicker onSubmit={(faction) => onChooseTarget({ faction })} />
-          </PromptModal>
-        );
       case 13: {
         const currentIndex = game.encounters.length - 1;
         return (
           <PromptModal header={loserCard.name}>
             {description}
-            <SwampGuardianPicker game={game} loser={loser} currentIndex={currentIndex} onSubmit={(targetEncounterIndex) => onChooseTarget({ targetEncounterIndex })} />
+            <SwampGuardianPicker game={game} loser={loser} currentIndex={currentIndex} onSubmit={(payload) => onChooseTarget(payload)} />
           </PromptModal>
         );
       }
@@ -240,19 +223,16 @@ export function AbilityPrompt({ slot, phase, game, pendingPalaceGuardFaction, ow
         return (
           <PromptModal header={loserCard.name}>
             {description}
-            <MagistraPicker game={game} loser={loser} onSubmit={(copiedCardValue) => onChooseTarget({ copiedCardValue })} />
+            <MagistraPicker game={game} loser={loser} onSubmit={(payload) => onChooseTarget(payload)} />
           </PromptModal>
         );
-      case 15: {
-        const currentIndex = game.encounters.length - 1;
-        const otherSide: 'cardA' | 'cardB' = loserSide === 'cardA' ? 'cardB' : 'cardA';
+      case 15:
         return (
           <PromptModal header={loserCard.name}>
             {description}
-            <InventorPicker currentIndex={currentIndex} otherSide={otherSide} onSubmit={onChooseTarget} />
+            <InventorPicker onSubmit={(payload) => onChooseTarget(payload)} />
           </PromptModal>
         );
-      }
       default:
         return null;
     }

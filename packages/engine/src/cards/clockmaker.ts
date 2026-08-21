@@ -1,4 +1,5 @@
 import type { AbilityResolver } from '../types.js';
+import { previousEncounterIndex } from '../encounter-row.js';
 
 const CLOCKMAKER_BONUS = 3;
 
@@ -8,10 +9,10 @@ const CLOCKMAKER_BONUS = 3;
  * ignore the first part and resolve the second part as usual."
  */
 export const clockmakerResolver: AbilityResolver = (state, { encounterIndex, loser }) => {
-  const previousIndex = encounterIndex - 1;
+  const previousIndex = previousEncounterIndex(state, encounterIndex);
 
   const encounters =
-    previousIndex >= 0
+    previousIndex !== null
       ? state.encounters.map((slot, i) => {
           if (i !== previousIndex) return slot;
           const ownCard = slot.cardA.owner === loser.owner ? 'cardA' : 'cardB';

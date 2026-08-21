@@ -1,4 +1,5 @@
 import { describe, expect, test, beforeEach } from 'vitest';
+import { loserOf, legalChoices, type AbilityChoiceContext } from '@cardia/engine';
 import { useMatchStore, type RoomStateSnapshot } from '../src/store.js';
 import {
   startLocalMatch,
@@ -25,6 +26,26 @@ function isOpponentResponse(value: StateValue): boolean {
   return value === 'awaitingOpponentResponse';
 }
 
+/** Pick the first legal choice for the current losing card (slot A's card). */
+function legalChoiceForHuman(roomState: RoomStateSnapshot): unknown {
+  const game = roomState.game as {
+    encounters: Array<{ cardA: { card: { value: number } }; cardB: { card: { value: number } } }>;
+  };
+  const index = game.encounters.length - 1;
+  const slot = game.encounters[index];
+  if (!slot) return null;
+  const loserCard = loserOf(slot as never);
+  if (!loserCard) return null;
+  const ctx: AbilityChoiceContext = {
+    game: roomState.game as never,
+    currentEncounterIndex: index,
+    loser: loserCard as never,
+    chooser: loserCard.owner,
+  };
+  const choices = legalChoices(ctx);
+  return choices.length ? choices[0] : null;
+}
+
 /** Drive the human (slot A) for one step based on the current store state. Returns true if the human acted. */
 function humanAct(): boolean {
   const { roomState } = useMatchStore.getState();
@@ -42,10 +63,9 @@ function humanAct(): boolean {
   }
 
   if (isAbilityChoice(value)) {
-    // Human's card lost an encounter and needs a target. Use the same random-but-valid
-    // defaults the AI would (Void Mage clear / faction picks etc.) — the exact payload
-    // doesn't matter for proving the in-process path advances.
-    chooseTarget({ side: 'cardA', clear: 'modifiers' });
+    const choice = legalChoiceForHuman(roomState);
+    if (!choice) return false;
+    chooseTarget(choice);
     return true;
   }
 
@@ -75,10 +95,9 @@ describe('local-match (zero WebSocket human-vs-AI)', () => {
   test('the AI opponent (slot B) responds and a full encounter resolves in-process', () => {
     startLocalMatch();
 
-    // The human must end up with the AI having auto-played back, resolving an encounter.
-    // Loop driving the human; the AI responds via the actor subscription (no WebSocket).
+    // Loop driving the human; the AI responds via the actor (no WebSocket).
     let guards = 0;
-    while (guards < 200) {
+    while (guards < 300) {
       const acted = humanAct();
       if (!acted) break;
       guards++;
@@ -93,7 +112,7 @@ describe('local-match (zero WebSocket human-vs-AI)', () => {
     startLocalMatch();
 
     let guards = 0;
-    while (guards < 5000) {
+    while (guards < 6000) {
       const { roomState } = useMatchStore.getState();
       const game = roomState!.game as { winner: unknown };
       if (game.winner) break;
@@ -101,7 +120,7 @@ describe('local-match (zero WebSocket human-vs-AI)', () => {
       guards++;
     }
 
-    const game = (useMatchStore.getState().roomState!.game as { winner: unknown });
+    const game = useMatchStore.getState().roomState!.game as { winner: unknown };
     expect(game.winner).not.toBeNull();
   });
 });

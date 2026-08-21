@@ -58,26 +58,61 @@ describe('match machine', () => {
     expect(resultGame.players.B.hand.map((c) => c.name)).toEqual(['Mediator', 'Saboteur']);
   });
 
-  test('a card needing a player-chosen target waits in awaitingAbilityChoice until CHOOSE_TARGET arrives', () => {
+  test('a card needing a player-chosen target waits in awaitingAbilityChoice until a legal CHOOSE_TARGET arrives', () => {
     const game = makeGame(
       [{ value: 15, name: 'Inventor', faction: 'Guild' }, { value: 3, name: 'Surgeon', faction: 'Guild' }],
       [{ value: 4, name: 'Mediator', faction: 'Dynasty' }],
       [{ value: 2, name: 'Void Mage', faction: 'Academy' }, { value: 1, name: 'Hired Blade', faction: 'Rebellion' }],
       [{ value: 5, name: 'Saboteur', faction: 'Rebellion' }],
     );
+    // A plays Inventor with a +3 pending modifier so the Void Mage clear has something to remove.
+    game.players.A.pendingModifiers = [3];
+
     const actor = createActor(createMatchMachine(game));
     actor.start();
 
     actor.send({ type: 'PLAY_CARD_A', handIndex: 0 });
-    actor.send({ type: 'PLAY_CARD_B', handIndex: 0 });
+    actor.send({ type: 'PLAY_CARD_B', handIndex: 0 }); // B's Void Mage (2) loses to Inventor (15+3)
 
     expect(actor.getSnapshot().value).toBe('awaitingAbilityChoice');
+    expect(actor.getSnapshot().context.game.encounters[0].cardA.modifiers).toEqual([3]); // pending modifier applied
 
-    actor.send({ type: 'CHOOSE_TARGET', payload: { side: 'cardA', clear: 'modifiers' } });
+    // B's Void Mage clears A's card modifiers.
+    actor.send({
+      type: 'CHOOSE_TARGET',
+      payload: { type: 'void-mage', target: { encounterIndex: 0, side: 'cardA' }, clear: 'modifiers' },
+    });
 
     const snapshot = actor.getSnapshot();
     expect(snapshot.value).toEqual({ awaitingPlay: { playerA: 'waiting', playerB: 'waiting' } });
-    expect(snapshot.context.game.encounters[0].cardA.modifiers).toEqual([]);
+    expect(snapshot.context.game.encounters[0].cardA.modifiers).toEqual([]); // genuinely cleared
+  });
+
+  test('an illegal CHOOSE_TARGET is ignored and the game stays awaiting a legal one', () => {
+    const game = makeGame(
+      [{ value: 15, name: 'Inventor', faction: 'Guild' }, { value: 3, name: 'Surgeon', faction: 'Guild' }],
+      [{ value: 4, name: 'Mediator', faction: 'Dynasty' }],
+      [{ value: 2, name: 'Void Mage', faction: 'Academy' }, { value: 1, name: 'Hired Blade', faction: 'Rebellion' }],
+      [{ value: 5, name: 'Saboteur', faction: 'Rebellion' }],
+    );
+    game.players.A.pendingModifiers = [3];
+    const actor = createActor(createMatchMachine(game));
+    actor.start();
+    actor.send({ type: 'PLAY_CARD_A', handIndex: 0 });
+    actor.send({ type: 'PLAY_CARD_B', handIndex: 0 });
+    expect(actor.getSnapshot().value).toBe('awaitingAbilityChoice');
+
+    // Wrong family (Ambusher) for a Void Mage — must be ignored, not applied.
+    actor.send({ type: 'CHOOSE_TARGET', payload: { type: 'ambusher', faction: 'Rebellion' } });
+    expect(actor.getSnapshot().value).toBe('awaitingAbilityChoice');
+    expect(actor.getSnapshot().context.game.encounters[0].cardA.modifiers).toEqual([3]); // untouched
+
+    // A legal typed choice then resolves it.
+    actor.send({
+      type: 'CHOOSE_TARGET',
+      payload: { type: 'void-mage', target: { encounterIndex: 0, side: 'cardA' }, clear: 'modifiers' },
+    });
+    expect(actor.getSnapshot().context.game.encounters[0].cardA.modifiers).toEqual([]);
   });
 
   test('awaitingAbilityChoice times out after 2 minutes with no effect applied (least-powerful default)', () => {
@@ -121,7 +156,7 @@ describe('match machine', () => {
     actor.send({ type: 'PLAY_CARD_B', handIndex: 0 }); // Palace Guard (7) loses -> ability fires
     expect(actor.getSnapshot().value).toBe('awaitingAbilityChoice');
 
-    actor.send({ type: 'CHOOSE_TARGET', payload: { faction: 'Guild' } });
+    actor.send({ type: 'CHOOSE_TARGET', payload: { type: 'palace-guard-faction', faction: 'Guild' } });
     expect(actor.getSnapshot().value).toBe('awaitingOpponentResponse');
 
     actor.send({ type: 'RESPOND', payload: { discardsHandIndex: 0 } }); // A's Surgeon (Guild) is the only remaining hand card
@@ -145,7 +180,7 @@ describe('match machine', () => {
 
     actor.send({ type: 'PLAY_CARD_A', handIndex: 0 });
     actor.send({ type: 'PLAY_CARD_B', handIndex: 0 });
-    actor.send({ type: 'CHOOSE_TARGET', payload: { faction: 'Guild' } });
+    actor.send({ type: 'CHOOSE_TARGET', payload: { type: 'palace-guard-faction', faction: 'Guild' } });
     actor.send({ type: 'RESPOND', payload: { discardsHandIndex: null } });
 
     const snapshot = actor.getSnapshot();
@@ -166,7 +201,7 @@ describe('match machine', () => {
 
       actor.send({ type: 'PLAY_CARD_A', handIndex: 0 });
       actor.send({ type: 'PLAY_CARD_B', handIndex: 0 });
-      actor.send({ type: 'CHOOSE_TARGET', payload: { faction: 'Guild' } });
+      actor.send({ type: 'CHOOSE_TARGET', payload: { type: 'palace-guard-faction', faction: 'Guild' } });
       expect(actor.getSnapshot().value).toBe('awaitingOpponentResponse');
 
       vi.advanceTimersByTime(120_000);
@@ -204,8 +239,8 @@ describe('match machine', () => {
     const game = makeGame(
       [{ value: 16, name: 'Djinn', faction: 'Dynasty' }],
       [{ value: 15, name: 'Inventor', faction: 'Guild' }, { value: 11, name: 'Clockmaker', faction: 'Guild' }, { value: 9, name: 'Ambusher', faction: 'Rebellion' }, { value: 8, name: 'Judge', faction: 'Dynasty' }],
-      [{ value: 1, name: 'Hired Blade', faction: 'Rebellion' }],
-      [{ value: 3, name: 'Surgeon', faction: 'Guild' }, { value: 5, name: 'Saboteur', faction: 'Rebellion' }, { value: 6, name: 'Fortune Teller', faction: 'Academy' }, { value: 10, name: 'Puppeteer', faction: 'Academy' }],
+      [{ value: 3, name: 'Surgeon', faction: 'Guild' }],
+      [{ value: 5, name: 'Saboteur', faction: 'Rebellion' }, { value: 6, name: 'Fortune Teller', faction: 'Academy' }, { value: 10, name: 'Puppeteer', faction: 'Academy' }],
     );
     // Pre-load 4 already-won encounters for A so the 5th (this round) crosses the win threshold.
     for (let i = 0; i < 4; i++) {
@@ -220,7 +255,7 @@ describe('match machine', () => {
     actor.start();
 
     actor.send({ type: 'PLAY_CARD_A', handIndex: 0 }); // Djinn (16)
-    actor.send({ type: 'PLAY_CARD_B', handIndex: 0 }); // Hired Blade (1) — loses, discards both, no new ability win
+    actor.send({ type: 'PLAY_CARD_B', handIndex: 0 }); // Surgeon (3) — loses without discarding both cards, so A keeps the 5th signet
 
     const snapshot = actor.getSnapshot();
     expect(snapshot.value).toBe('gameOver');
