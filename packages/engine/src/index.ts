@@ -8,6 +8,7 @@ export * from './end-round.js';
 export * from './settle.js';
 export * from './encounter-row.js';
 export * from './ability-choices.js';
+export * from './events.js';
 
 export * from './context.js';
 export * from './apply-choice.js';

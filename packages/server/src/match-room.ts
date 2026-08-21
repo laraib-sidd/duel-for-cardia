@@ -67,6 +67,7 @@ export function buildStatePayload(
     game: filteredViewFor(slot, snapshot.context.game),
     pendingPalaceGuardFaction: snapshot.context.pendingPalaceGuardFaction,
     presentation,
+    eventLog: snapshot.context.eventLog,
     legalChoices:
       value === 'awaitingAbilityChoice'
         ? currentLegalChoices(snapshot.context.game, snapshot.context.game.encounters.length - 1)

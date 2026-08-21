@@ -5,6 +5,7 @@ import { Lobby } from './Lobby.js';
 import { GameBoard, type FilteredGame } from './GameBoard.js';
 import { EncounterRow } from './EncounterRow.js';
 import { AbilityPrompt } from './AbilityPrompt.js';
+import { EventLog } from './EventLog.js';
 import { RulesModal } from './RulesModal.js';
 import { Onboarding } from './Onboarding.js';
 import { describePhase } from './phase-text.js';
@@ -125,6 +126,10 @@ export function App() {
           <div>
             <div className="section-label">Encounter history</div>
             <EncounterRow encounters={(roomState!.game as FilteredGame).encounters.slice(0, -1)} />
+          </div>
+          <div>
+            <div className="section-label">Round log</div>
+            <EventLog events={roomState!.eventLog ?? []} presentation={roomState!.presentation} />
           </div>
           <AbilityPrompt
             slot={slot!}

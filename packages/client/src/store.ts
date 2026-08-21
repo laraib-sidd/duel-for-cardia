@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Faction, PlayerId, AbilityChoice } from '@cardia/engine';
+import type { Faction, PlayerId, AbilityChoice, GameEvent } from '@cardia/engine';
 import type { Difficulty } from './profile.js';
 
 export interface SidePresentation {
@@ -22,8 +22,10 @@ export interface RoomStateSnapshot {
   pendingPalaceGuardFaction?: Faction | null;
   /** Engine-computed legal choices for the current ability request (when in awaitingAbilityChoice). */
   legalChoices?: AbilityChoice[];
-  /** Player-facing names/identity, separate from the rules-only game state. */
+  /** Player-facing identity, separate from the rules-only game state. */
   presentation?: MatchPresentation;
+  /** Causal narration of what happened and why (engine-emitted). */
+  eventLog?: GameEvent[];
 }
 
 export interface MatchStore {

@@ -10,7 +10,9 @@ import { makePuppeteerResolver } from './cards/puppeteer.js';
 import { endRound } from './end-round.js';
 import { loserOf } from './ability.js';
 import { resolveEncounter } from './encounter.js';
+import { influenceOf } from './encounter.js';
 import { settleAllEncounters } from './settle.js';
+import type { GameEvent } from './events.js';
 import type { AbilityChoice } from './ability-choices.js';
 import type { Faction, GameState, PlayedCard } from './types.js';
 import { initialContext, type MatchContext } from './context.js';
@@ -81,6 +83,46 @@ function currentLoserValue(game: GameState): number | null {
   if (!slot) return null;
   const loser = loserOf(slot);
   return loser ? loser.card.value : null;
+}
+
+/**
+ * Build the round's causal narration from the just-completed encounter and the
+ * settlement changes. Called in the resolve entry where context.game has the new
+ * encounter as its last slot and pendingCardA/B still hold this round's indices.
+ */
+function buildRoundEvents(context: MatchContext, settledGame: GameState): GameEvent[] {
+  const events: GameEvent[] = [];
+  const round = settledGame.encounters.length;
+  const aCard = context.game.players.A.hand[context.pendingCardA ?? 0];
+  const bCard = context.game.players.B.hand[context.pendingCardB ?? 0];
+  if (aCard) events.push({ type: 'card-played', round, owner: 'A', card: aCard });
+  if (bCard) events.push({ type: 'card-played', round, owner: 'B', card: bCard });
+
+  const slot = settledGame.encounters[settledGame.encounters.length - 1];
+  if (slot && !slot.reclaimedBy) {
+    const loser = loserOf(slot);
+    if (loser) {
+      events.push({
+        type: 'ability-triggered',
+        round,
+        owner: loser.owner,
+        card: loser.card,
+        summary: `Losing ${loser.card.name}'s ability triggered.`,
+      });
+    }
+    events.push({
+      type: 'encounter-resolved',
+      round,
+      winner: slot.signetHolder,
+      influence: {
+        A: { base: slot.cardA.card.value, modifiers: slot.cardA.modifiers ?? [], total: influenceOf(slot.cardA) },
+        B: { base: slot.cardB.card.value, modifiers: slot.cardB.modifiers ?? [], total: influenceOf(slot.cardB) },
+      },
+      forcedTie: !!slot.forcedTie,
+    });
+  }
+
+  return events;
 }
 
 export function createMatchMachine(initialGame: GameState) {
@@ -217,7 +259,22 @@ export function createMatchMachine(initialGame: GameState) {
           // retroactive influence/token changes move signets correctly. Settlement is
           // non-triggering — a past card that newly loses never fires its own ability.
           const afterAbility = activatePhase2(resolvePuppeteerIfPresent(context.game), deckIResolvers);
-          return { game: settleAllEncounters(afterAbility, 'phase-2-ability').game };
+          const settled = settleAllEncounters(afterAbility, 'phase-2-ability');
+          const round = settled.game.encounters.length;
+          const roundEvents = buildRoundEvents(context, settled.game);
+          // Reuse the settlement changes as signet-moved narration — never recompute it.
+          const signetEvents = settled.changes.map((change) => ({
+            type: 'signet-moved' as const,
+            round,
+            encounterIndex: change.encounterIndex,
+            from: change.before.signetHolder,
+            to: change.after.signetHolder,
+            reason: change.reason,
+          }));
+          return {
+            game: settled.game,
+            eventLog: [...context.eventLog, ...roundEvents, ...signetEvents],
+          };
         }),
         always: [
           { target: 'gameOver', guard: ({ context }) => context.game.winner !== null },

@@ -55,6 +55,7 @@ function publish() {
     game: filteredViewFor(HUMAN_SLOT),
     pendingPalaceGuardFaction: snapshot.context.pendingPalaceGuardFaction,
     presentation: presentation ?? undefined,
+    eventLog: snapshot.context.eventLog,
   };
   // When an ability needs a choice, expose the engine's legal options so the UI
   // renders the real target set instead of hardcoding indices.
