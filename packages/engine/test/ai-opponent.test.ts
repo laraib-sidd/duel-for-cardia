@@ -20,8 +20,8 @@ function seeded(seed: number): () => number {
  */
 function fullGame(seed: number): { steps: number; winner: unknown } {
   const actor = createActor(createMatchMachine(newMatchState()));
-  const aiA = new AiOpponent('A', seeded(seed));
-  const aiB = new AiOpponent('B', seeded(seed + 1));
+  const aiA = new AiOpponent('A', undefined, undefined, seeded(seed));
+  const aiB = new AiOpponent('B', undefined, undefined, seeded(seed + 1));
   actor.start();
 
   let steps = 0;

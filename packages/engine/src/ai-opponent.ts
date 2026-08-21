@@ -6,15 +6,16 @@ import {
   type AbilityChoiceContext,
 } from './ability-choices.js';
 import { buildAiView } from './ai-view.js';
+import type { AiSkill, AiWeights } from './ai-opponent-policy.js';
+import { chooseAbility, chooseHandIndex } from './ai-opponent-policy.js';
 import type { EncounterSlot, GameState, PlayerId } from './types.js';
 import { createMatchMachine } from './machine.js';
 import { newMatchState } from './match-state.js';
 
 type MatchActor = Actor<ReturnType<typeof createMatchMachine>>;
 
-function randomChoice<T>(items: T[], random: () => number): T {
-  return items[Math.floor(random() * items.length)];
-}
+const DEFAULT_WEIGHTS: AiWeights = { abilityAppetite: 0.5, volatility: 0.15, denial: 0.5, comboAppetite: 0.3 };
+const DEFAULT_SKILL: AiSkill = { simulateAbilities: true, modelOpponent: true, topN: 1 };
 
 function currentLoser(game: GameState): { slot: EncounterSlot; owner: PlayerId } | null {
   const slot = game.encounters[game.encounters.length - 1];
@@ -35,12 +36,14 @@ function choiceContext(view: ReturnType<typeof buildAiView>): AbilityChoiceConte
 /**
  * In-process AI opponent for a local/browser match. Runs against the same actor
  * the game uses, inspecting its snapshot and calling `actor.send()` directly —
- * no WebSocket, no Colyseus. Decisions come only from `buildAiView(...)`, which
- * nulls the opponent's hand: the policy structurally cannot see hidden cards.
+ * no WebSocket, no Colyseus. Decisions come only from `buildAiView(...)` (the
+ * opponent's hand is nulled) then through `chooseAbility` / `chooseHandIndex`.
  */
 export class AiOpponent {
   constructor(
     private readonly slot: PlayerId = 'B',
+    private readonly weights: AiWeights = DEFAULT_WEIGHTS,
+    private readonly skill: AiSkill = DEFAULT_SKILL,
     private readonly random: () => number = Math.random,
   ) {}
 
@@ -60,7 +63,7 @@ export class AiOpponent {
       const ctx = choiceContext(view);
       if (!ctx) return false;
       const choices = legalChoices(ctx);
-      const pick = randomChoice(choices, this.random);
+      const pick = chooseAbility(view, choices, ctx.currentEncounterIndex, this.weights, this.skill, this.random);
       actor.send({ type: 'CHOOSE_TARGET', payload: pick });
       return true;
     }
@@ -69,7 +72,12 @@ export class AiOpponent {
       const loser = currentLoser(view.game);
       // Palace Guard's owner is the one being responded to; the OTHER player responds.
       if (!loser || loser.owner === this.slot) return false;
-      actor.send({ type: 'RESPOND', payload: { discardsHandIndex: null } });
+      // Decline gives the opponent +7 — but if we have a matching-faction card, discard it to blunt them.
+      const opponent: PlayerId = this.slot === 'A' ? 'B' : 'A';
+      const ourHand = view.game.players[this.slot].hand;
+      const matchIndex = ourHand.findIndex((c) => c?.faction === view.game.encounters[view.game.encounters.length - 1]?.cardA.card.faction);
+      const discardsHandIndex = matchIndex >= 0 ? matchIndex : null;
+      actor.send({ type: 'RESPOND', payload: { discardsHandIndex } });
       return true;
     }
 
@@ -78,10 +86,9 @@ export class AiOpponent {
       const sub = (value as { awaitingPlay: Record<'playerA' | 'playerB', string> }).awaitingPlay;
       const mine = this.slot === 'A' ? sub.playerA : sub.playerB;
       if (mine !== 'waiting') return false;
-      // Read our own hand from the VIEW — its contents are intact; only the opponent's are nulled.
       const hand = view.game.players[this.slot].hand;
       if (hand.length === 0) return false;
-      const handIndex = Math.floor(this.random() * hand.length);
+      const handIndex = chooseHandIndex(view, this.weights, this.skill, this.random);
       actor.send({ type: this.slot === 'A' ? 'PLAY_CARD_A' : 'PLAY_CARD_B', handIndex });
       return true;
     }
