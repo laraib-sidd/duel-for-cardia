@@ -12,7 +12,14 @@ export function describePhase(rawPhase: unknown, game: FilteredGame, slot: Playe
     const sub = (rawPhase as { awaitingPlay: { playerA: string; playerB: string } }).awaitingPlay;
     const ownStatus = slot === 'A' ? sub.playerA : sub.playerB;
     const opponentStatus = slot === 'A' ? sub.playerB : sub.playerA;
-    if (ownStatus === 'waiting') return 'Choose a card to play.';
+    const faceUp = (game as { nextEncounterFaceUpFor?: PlayerId }).nextEncounterFaceUpFor;
+    if (ownStatus === 'waiting') {
+      // Fortune Teller: the flagged opponent must reveal (play) their card first.
+      if (faceUp && faceUp !== slot && opponentStatus !== 'submitted') {
+        return "Fortune Teller: your opponent reveals their card face-up before you play.";
+      }
+      return 'Choose a card to play.';
+    }
     if (opponentStatus === 'waiting') return 'Waiting for your opponent to play a card.';
     return 'Both cards submitted — resolving...';
   }
