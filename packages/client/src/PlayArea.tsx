@@ -17,16 +17,31 @@ export interface PlayAreaProps {
    * re-rendering for unrelated reasons) — drives the reveal/flash/archive animation.
    */
   animationKey?: number;
+  /** Player-facing identities, used to name the outcome ("You win" not "A wins"). */
+  presentation?: { A: { displayName: string; isAi: boolean }; B: { displayName: string; isAi: boolean } };
 }
 
 function PlayAreaCard({ pc, isWinner }: { pc: FilteredPlayedCard; isWinner: boolean }) {
   const abilityText = CARD_ABILITY_TEXT[pc.card.value];
+  const modifierSum = (pc.modifiers ?? []).reduce((t, m) => t + m, 0);
+  const hasModifiers = modifierSum !== 0;
+  const hasTokens = (pc.ongoingTokens ?? []).length > 0;
+  const breakDown = hasModifiers || hasTokens;
   return (
     <div className={`play-area-card ${factionClass(pc.card.faction)} ${isWinner ? 'winner' : ''}`}>
       {isWinner && <span className="play-area-crown">👑</span>}
       {pc.card.faction && <span className={`faction-badge ${factionClass(pc.card.faction)}`}>{pc.card.faction}</span>}
       <div className="play-area-card-name">{pc.card.name}</div>
       <div className="play-area-card-value">{valueLabel(pc)}</div>
+      {breakDown && (
+        <div className="play-area-card-breakdown">
+          <small>
+            Base {pc.card.value}
+            {modifierSum !== 0 && ` · ${modifierSum > 0 ? '+' : ''}${modifierSum} modifier`}
+            {hasTokens && ` · ${pc.ongoingTokens!.length} ongoing`}
+          </small>
+        </div>
+      )}
       {abilityText && (
         <div className="play-area-card-ability">
           <small>{abilityText}</small>
@@ -36,7 +51,7 @@ function PlayAreaCard({ pc, isWinner }: { pc: FilteredPlayedCard; isWinner: bool
   );
 }
 
-export function PlayArea({ slot, encounter, animationKey }: PlayAreaProps) {
+export function PlayArea({ slot, encounter, animationKey, presentation }: PlayAreaProps) {
   const ownCardRef = useRef<HTMLDivElement | null>(null);
 
   // FLIP the human's own card from its hand position into the Play Area on each new encounter.
@@ -67,7 +82,12 @@ export function PlayArea({ slot, encounter, animationKey }: PlayAreaProps) {
   const aIsWinner = encounter.signetHolder !== null && encounter.signetHolder === encounter.cardA.owner;
   const bIsWinner = encounter.signetHolder !== null && encounter.signetHolder === encounter.cardB.owner;
   const loserCard = loser === null ? null : encounter.cardA.owner === loser ? encounter.cardA.card : encounter.cardB.card;
-  const outcomeText = encounter.signetHolder ? `${encounter.signetHolder} wins the encounter` : 'Tied encounter';
+  const winnerPres = encounter.signetHolder
+    ? encounter.signetHolder === slot
+      ? 'You'
+      : presentation?.[encounter.signetHolder]?.displayName ?? `Player ${encounter.signetHolder}`
+    : null;
+  const outcomeText = winnerPres ? `${winnerPres} wins the encounter` : 'Tied encounter';
 
   const ownSideIsA = encounter.cardA.owner === slot;
 

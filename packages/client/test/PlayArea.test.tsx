@@ -10,17 +10,33 @@ describe('PlayArea', () => {
     expect(screen.getByText(/no cards played yet/i)).toBeInTheDocument();
   });
 
-  test('renders the most recent encounter with both card names/values and the winner', () => {
+  test('renders the most recent encounter with both card names/values and the winner name', () => {
     const encounter: FilteredEncounter = {
       cardA: { card: { value: 9, name: 'Ambusher' }, owner: 'A' },
       cardB: { card: { value: 1, name: 'Hired Blade' }, owner: 'B' },
       signetHolder: 'A',
     };
-    render(<PlayArea encounter={encounter} />);
+    render(
+      <PlayArea
+        encounter={encounter}
+        presentation={{ A: { displayName: 'Laraib', isAi: false }, B: { displayName: 'Morrow', isAi: true } }}
+      />,
+    );
 
     expect(screen.getByText(/Ambusher/)).toBeInTheDocument();
     expect(screen.getByText(/Hired Blade/)).toBeInTheDocument();
-    expect(screen.getByText(/A wins the encounter/i)).toBeInTheDocument();
+    expect(screen.getByText(/Laraib wins the encounter/i)).toBeInTheDocument();
+  });
+
+  test('shows an explicit base/modifier breakdown when a card carries modifiers', () => {
+    const encounter: FilteredEncounter = {
+      cardA: { card: { value: 15, name: 'Inventor' }, owner: 'A', modifiers: [3], ongoingTokens: [] },
+      cardB: { card: { value: 1, name: 'Hired Blade' }, owner: 'B' },
+      signetHolder: 'A',
+    };
+    render(<PlayArea encounter={encounter} />);
+    expect(screen.getByText(/Base 15/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+3 modifier/i)).toBeInTheDocument();
   });
 
   test('shows a tie when signetHolder is null', () => {

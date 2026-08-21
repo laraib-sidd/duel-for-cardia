@@ -189,6 +189,7 @@ export function GameBoard({ slot, phase, phaseDescription, game, presentation, a
         slot={slot}
         encounter={game.encounters[game.encounters.length - 1] ?? null}
         animationKey={game.encounters.length}
+        presentation={presentation}
       />
 
       <div>
