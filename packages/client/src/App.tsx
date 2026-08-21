@@ -9,11 +9,13 @@ import { RulesModal } from './RulesModal.js';
 import { Onboarding } from './Onboarding.js';
 import { Home } from './Home.js';
 import { NewDuel } from './NewDuel.js';
+import { Settings } from './Settings.js';
 import { describePhase } from './phase-text.js';
 import { createMatch, joinMatch, playCard, chooseTarget, respond } from './connection.js';
 import { startLocal, playCard as localPlayCard, chooseTarget as localChooseTarget, respond as localRespond } from './local-connection.js';
 import { isMuted, playSound, setMuted } from './sound.js';
-import { loadProfile, saveProfile, updateProfile, type PlayerProfile } from './profile.js';
+import { loadProfile, saveProfile, type PlayerProfile } from './profile.js';
+import { settingsFromMemory, updateSettings, resetCoaching, resetAllLocal, type ClientSettings } from './app-settings.js';
 import { nextHint, loadSeenHints, saveSeenHints, type CoachHint } from './coaching.js';
 import { CoachHintBanner } from './CoachHintBanner.js';
 import type { Route } from './app-view.js';
@@ -27,6 +29,7 @@ export function App() {
   const clearSelection = useMatchStore((s) => s.clearSelection);
 
   const [profile, setProfile] = useState<PlayerProfile | null>(() => loadProfile());
+  const [settings, setSettings] = useState(() => settingsFromMemory());
   const [route, setRoute] = useState<Route>('home');
   const [roomLink, setRoomLink] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
@@ -65,10 +68,37 @@ export function App() {
     if (!profile) return;
     // Persist the chosen configuration so Home/NewDuel reflect it next time.
     const updated: PlayerProfile = { ...profile, aiId: cfg.aiId, difficulty: cfg.difficulty };
-    updateProfile(updated);
+    const nextSettings = updateSettings({ ...settings, profile: updated });
+    setSettings(nextSettings);
     setProfile(updated);
     startLocal(updated);
     setRoute('match');
+  };
+
+  const handleSettingsChange = (next: ClientSettings) => {
+    const persisted = updateSettings(next);
+    setSettings(persisted);
+    setProfile(persisted.profile);
+  };
+
+  const handleResetCoaching = () => {
+    setSettings((s) => {
+      const next = resetCoaching(s);
+      // Keep the legacy coaching key in sync (coaching.ts reads it directly).
+      try {
+        localStorage.setItem('cardia.coach.v1', JSON.stringify([]));
+      } catch {
+        /* non-fatal */
+      }
+      return next;
+    });
+  };
+
+  const handleResetAll = () => {
+    const next = resetAllLocal();
+    setSettings(next);
+    setProfile(null);
+    setRoute('home');
   };
 
   const handlePlayCard = (index: number) => {
@@ -152,10 +182,15 @@ export function App() {
           />
         );
       case 'settings':
-        // Real settings screen is built in Stage B. For now 'settings' is not a
-        // reachable/view-rendering route — the Home Settings button opens the rules
-        // modal as a stand-in. Rendering Home keeps render() side-effect free.
-        return <Home profile={profile} onNewDuel={() => setRoute({ view: 'new-duel', mode: 'local' })} onLearn={() => setShowRules(true)} onSettings={() => setShowRules(true)} />;
+        return (
+          <Settings
+            settings={settings}
+            onChange={handleSettingsChange}
+            onResetCoaching={handleResetCoaching}
+            onResetAll={handleResetAll}
+            onBack={() => setRoute('home')}
+          />
+        );
       default:
         return null;
     }
