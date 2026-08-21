@@ -15,7 +15,7 @@ function encounterWith(loserValue: number, loserOwner: 'A' | 'B', loserName: str
 
 function makeGame(encounters: FilteredGame['encounters']): FilteredGame {
   return {
-    players: { A: { hand: [], discard: [] }, B: { hand: [], discard: [] } },
+    players: { A: { hand: [], deck: [], discard: [] }, B: { hand: [], deck: [], discard: [] } },
     encounters,
     winner: null,
   };
@@ -50,7 +50,7 @@ describe('AbilityPrompt', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  test('Ambusher (9): shows a faction picker to the losing player, submits the chosen faction', async () => {
+  test('Ambusher (9): shows a faction picker to the losing player, submits typed ambusher choice', async () => {
     const onChooseTarget = vi.fn();
     render(
       <AbilityPrompt
@@ -66,10 +66,10 @@ describe('AbilityPrompt', () => {
     await userEvent.selectOptions(screen.getByLabelText(/choose a faction/i), 'Guild');
     await userEvent.click(screen.getByRole('button', { name: /confirm/i }));
 
-    expect(onChooseTarget).toHaveBeenCalledWith({ faction: 'Guild' });
+    expect(onChooseTarget).toHaveBeenCalledWith({ type: 'ambusher', faction: 'Guild' });
   });
 
-  test("Palace Guard (7) step 1: the losing player picks a faction too", async () => {
+  test("Palace Guard (7) step 1: the losing player picks a faction (typed palace-guard-faction)", async () => {
     const onChooseTarget = vi.fn();
     render(
       <AbilityPrompt
@@ -83,9 +83,9 @@ describe('AbilityPrompt', () => {
     );
 
     await userEvent.selectOptions(screen.getByLabelText(/choose a faction/i), 'Dynasty');
-    await userEvent.click(screen.getByRole('button', { name: /confirm/i }));
+    await userEvent.click(screen.getByRole('button', { name: /pick faction/i }));
 
-    expect(onChooseTarget).toHaveBeenCalledWith({ faction: 'Dynasty' });
+    expect(onChooseTarget).toHaveBeenCalledWith({ type: 'palace-guard-faction', faction: 'Dynasty' });
   });
 
   test('Palace Guard (7) step 2: the OPPONENT of the loser sees the discard-or-decline prompt', async () => {
@@ -127,7 +127,7 @@ describe('AbilityPrompt', () => {
     expect(onRespond).toHaveBeenCalledWith(null);
   });
 
-  test('Void Mage (2): choose side and clear type, submit both', async () => {
+  test('Void Mage (2): choose clear type, submits typed void-mage choice', async () => {
     const onChooseTarget = vi.fn();
     render(
       <AbilityPrompt
@@ -140,14 +140,13 @@ describe('AbilityPrompt', () => {
       />,
     );
 
-    await userEvent.selectOptions(screen.getByLabelText(/target/i), 'opponent');
     await userEvent.selectOptions(screen.getByLabelText(/clear/i), 'ongoingTokens');
     await userEvent.click(screen.getByRole('button', { name: /confirm/i }));
 
-    expect(onChooseTarget).toHaveBeenCalledWith({ side: 'cardB', clear: 'ongoingTokens' });
+    expect(onChooseTarget).toHaveBeenCalledWith({ type: 'void-mage', target: { encounterIndex: 0, side: 'cardA' }, clear: 'ongoingTokens' });
   });
 
-  test('Swamp Guardian (13): lists other past encounters where the losing player has a card, picks one', async () => {
+  test('Swamp Guardian (13): lists other past encounters where the losing player has a card, picks one (typed)', async () => {
     const onChooseTarget = vi.fn();
     const pastEncounter = {
       cardA: { card: { value: 9, name: 'Ambusher' }, owner: 'A' as const },
@@ -169,10 +168,10 @@ describe('AbilityPrompt', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /reclaim ambusher/i }));
 
-    expect(onChooseTarget).toHaveBeenCalledWith({ targetEncounterIndex: 0 });
+    expect(onChooseTarget).toHaveBeenCalledWith({ type: 'swamp-guardian', targetEncounterIndex: 0 });
   });
 
-  test('Magistra (14): lists eligible instant abilities among the player\'s own played cards, picks one', async () => {
+  test("Magistra (14): lists eligible instant abilities among the player's own played cards, picks one (typed)", async () => {
     const onChooseTarget = vi.fn();
     const pastEncounter = {
       cardA: { card: { value: 16, name: 'Djinn' }, owner: 'A' as const },
@@ -192,10 +191,10 @@ describe('AbilityPrompt', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /copy djinn/i }));
 
-    expect(onChooseTarget).toHaveBeenCalledWith({ copiedCardValue: 16 });
+    expect(onChooseTarget).toHaveBeenCalledWith({ type: 'magistra', source: { encounterIndex: 0, side: 'cardA' } });
   });
 
-  test('Inventor (15): enter self delta and an other-card target, submit all fields', async () => {
+  test('Inventor (15): submits a typed inventor choice with distinct +3/-3 targets', async () => {
     const onChooseTarget = vi.fn();
     render(
       <AbilityPrompt
@@ -208,17 +207,12 @@ describe('AbilityPrompt', () => {
       />,
     );
 
-    await userEvent.clear(screen.getByLabelText(/influence to add to your card/i));
-    await userEvent.type(screen.getByLabelText(/influence to add to your card/i), '3');
-    await userEvent.clear(screen.getByLabelText(/influence to subtract from opponent/i));
-    await userEvent.type(screen.getByLabelText(/influence to subtract from opponent/i), '3');
     await userEvent.click(screen.getByRole('button', { name: /confirm/i }));
 
     expect(onChooseTarget).toHaveBeenCalledWith({
-      selfDelta: 3,
-      otherEncounterIndex: 0,
-      otherSide: 'cardB',
-      otherDelta: -3,
+      type: 'inventor',
+      plusTarget: { encounterIndex: 0, side: 'cardA' },
+      minusTarget: { encounterIndex: 0, side: 'cardB' },
     });
   });
 });

@@ -5,6 +5,15 @@ export * from './reevaluate.js';
 export * from './ability.js';
 export * from './win-conditions.js';
 export * from './end-round.js';
+export * from './settle.js';
+export * from './encounter-row.js';
+export * from './ability-choices.js';
+
+export * from './context.js';
+export * from './apply-choice.js';
+export * from './match-state.js';
+export * from './machine.js';
+export * from './ai-opponent.js';
 
 export * from './cards/index.js';
 export * from './cards/hired-blade.js';

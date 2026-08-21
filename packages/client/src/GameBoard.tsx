@@ -1,14 +1,33 @@
+import { useEffect, useRef, useState } from 'react';
 import type { Card, PlayerId } from '@cardia/engine';
+import { CARD_ABILITY_TEXT } from './card-text.js';
+import type { MatchPresentation } from './store.js';
+import { PlayArea } from './PlayArea.js';
+import { CardTooltip } from './CardTooltip.js';
+import { measureRect } from './animation/flip.js';
+import { setPendingFlipOrigin } from './animation/flip-origin.js';
+import { playSound } from './sound.js';
+
+export interface FilteredPlayedCard {
+  card: Card;
+  owner: PlayerId;
+  /** Present on the real wire payload even though earlier versions of this type omitted them. */
+  modifiers?: number[];
+  ongoingTokens?: string[];
+  extraSignets?: number;
+}
 
 export interface FilteredEncounter {
-  cardA: { card: Card; owner: PlayerId };
-  cardB: { card: Card; owner: PlayerId };
+  cardA: FilteredPlayedCard;
+  cardB: FilteredPlayedCard;
   signetHolder: PlayerId | null;
   reclaimedBy?: PlayerId;
+  forcedTie?: boolean;
+  discarded?: boolean;
 }
 
 export interface FilteredGame {
-  players: Record<PlayerId, { hand: (Card | null)[]; discard: Card[] }>;
+  players: Record<PlayerId, { hand: (Card | null)[]; deck: Card[]; discard: Card[] }>;
   encounters: FilteredEncounter[];
   winner: PlayerId | 'draw' | null;
 }
@@ -16,54 +35,219 @@ export interface FilteredGame {
 export interface GameBoardProps {
   slot: PlayerId;
   phase: string;
+  /** Plain-English description of the current phase, computed by describePhase() in App.tsx. Falls back to `phase` if omitted. */
+  phaseDescription?: string;
   game: FilteredGame;
+  /** Player-facing identity for the scoreboard. Omitted when unavailable (older payload / mid-deploy). */
+  presentation?: MatchPresentation;
   selectedCardIndex: number | null;
   onSelectCard: (index: number) => void;
   onPlayCard: (index: number) => void;
+  /** Shown on the game-over overlay (Rematch). No-op when absent. */
+  onRematch?: () => void;
+  /** Shown on the game-over overlay (Exit to lobby). No-op when absent. */
+  onExit?: () => void;
 }
 
 function countSignets(game: FilteredGame, player: PlayerId): number {
-  return game.encounters.filter((e) => e.signetHolder === player).length;
+  return game.encounters.reduce((total, e) => {
+    if (e.discarded || e.reclaimedBy) return total;
+    const won = e.signetHolder === player ? 1 : 0;
+    const extraA = e.cardA.owner === player ? e.cardA.extraSignets ?? 0 : 0;
+    const extraB = e.cardB.owner === player ? e.cardB.extraSignets ?? 0 : 0;
+    return total + won + extraA + extraB;
+  }, 0);
 }
 
-export function GameBoard({ slot, phase, game, selectedCardIndex, onSelectCard, onPlayCard }: GameBoardProps) {
+function factionClass(faction: string | undefined): string {
+  return faction ? faction.toLowerCase() : '';
+}
+
+function SignetTrack({ count, target = 5 }: { count: number; target?: number }) {
+  return (
+    <div className="signet-track" aria-label={`${count} of ${target} signets`}>
+      {Array.from({ length: target }, (_, i) => (
+        <span key={i} className={`signet-pip ${i < count ? 'filled' : ''}`} aria-hidden="true" />
+      ))}
+    </div>
+  );
+}
+
+export function GameBoard({ slot, phase, phaseDescription, game, presentation, selectedCardIndex, onSelectCard, onPlayCard, onRematch, onExit }: GameBoardProps) {
   const opponent: PlayerId = slot === 'A' ? 'B' : 'A';
   const ownHand = game.players[slot].hand;
   const opponentHand = game.players[opponent].hand;
+  const isYourTurn = phase === 'awaitingPlay' || (typeof phase === 'string' && phase.includes('awaitingPlay'));
+  const selectedCard = selectedCardIndex !== null ? ownHand[selectedCardIndex] : null;
+  const round = game.encounters.length;
+  const handCardRefs = useRef(new Map<number, HTMLDivElement>());
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
+  // Scoreboard identity — falls back to slot labels when presentation is unavailable (older payload / mid-deploy).
+  const ownPres = presentation?.[slot] ?? { displayName: slot === 'A' ? 'Player A' : 'Player B', isAi: false };
+  const oppPres = presentation?.[opponent] ?? { displayName: opponent === 'A' ? 'Player A' : 'Player B', isAi: false };
+
+  // Encounter resolution sound (win / lose / none for a tie).
+  const prevEncounterCount = useRef(game.encounters.length);
+  useEffect(() => {
+    if (game.encounters.length > prevEncounterCount.current) {
+      const last = game.encounters[game.encounters.length - 1];
+      if (last.signetHolder === slot) playSound('win');
+      else if (last.signetHolder !== null) playSound('lose');
+      // tie (signetHolder === null): no sound, by design
+    }
+    prevEncounterCount.current = game.encounters.length;
+  }, [game.encounters.length, slot]);
+
+  // Game-over sound, fired exactly once when winner becomes non-null.
+  const gameOverFired = useRef(false);
+  useEffect(() => {
+    if (game.winner && !gameOverFired.current) {
+      gameOverFired.current = true;
+      playSound('gameOver');
+    }
+    if (!game.winner) gameOverFired.current = false;
+  }, [game.winner]);
+
+  const handlePlayButtonClick = () => {
+    if (selectedCardIndex === null) return;
+    const card = ownHand[selectedCardIndex];
+    if (card) {
+      const el = handCardRefs.current.get(card.value);
+      if (el) setPendingFlipOrigin(measureRect(el));
+    }
+    onPlayCard(selectedCardIndex);
+  };
 
   return (
-    <div>
-      <div>
-        Signets — A: {countSignets(game, 'A')} B: {countSignets(game, 'B')}
-      </div>
-
-      <div aria-label="opponent's hand">
-        {opponentHand.map((_, i) => (
-          <div key={i} aria-label="opponent's card">
-            🂠
+    <>
+      <div className="top-bar">
+        <div className="scoreboard">
+          <div className={`score-side ${slot === 'A' ? 'you' : 'opponent'}`}>
+            <div className="score-name">{ownPres.displayName}</div>
+            <SignetTrack count={countSignets(game, slot)} />
+            <div className="value">{`${countSignets(game, slot)} / 5`}</div>
+            <div className="score-role">{ownPres.isAi ? 'AI' : 'YOU'}</div>
+            <div className="deck-count">{game.players[slot].deck.length} in deck</div>
           </div>
-        ))}
+          <div className="score-divider" />
+          <div className={`score-side ${slot === 'B' ? 'you' : 'opponent'}`}>
+            <div className="score-name">{oppPres.displayName}</div>
+            <SignetTrack count={countSignets(game, opponent)} />
+            <div className="value">{`${countSignets(game, opponent)} / 5`}</div>
+            <div className="score-role">
+              {oppPres.isAi ? `AI${oppPres.difficulty ? ` · ${oppPres.difficulty.toUpperCase()}` : ''}` : 'YOU'}
+            </div>
+            <div className="deck-count">{game.players[opponent].deck.length} in deck</div>
+          </div>
+          <div className="score-target">first to 5 signets wins · Encounter {round}</div>
+        </div>
+
+        <div className={`phase-banner ${isYourTurn ? 'your-turn' : ''}`}>
+          <div className="phase-dot" />
+          <div className="phase-text">{phaseDescription ?? phase}</div>
+        </div>
       </div>
 
-      <div aria-label="your hand">
-        {ownHand.map((card, i) =>
-          card ? (
-            <button key={i} onClick={() => onSelectCard(i)} aria-pressed={selectedCardIndex === i}>
-              {card.name} ({card.value})
-            </button>
-          ) : null,
+      <div>
+        <div className="section-label">Opponent's hand</div>
+        <div aria-label="opponent's hand" className="opponent-hand">
+          {opponentHand.map((_, i) => (
+            <div key={i} aria-label="opponent's card" className="card-back">
+              🂠
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <PlayArea
+        slot={slot}
+        encounter={game.encounters[game.encounters.length - 1] ?? null}
+        animationKey={game.encounters.length}
+      />
+
+      <div>
+        <div className="section-label">Your hand</div>
+        <div aria-label="your hand" className="your-hand">
+          {ownHand.map((card, i) =>
+            card ? (
+              <div
+                key={card.value}
+                role="button"
+                tabIndex={0}
+                aria-pressed={selectedCardIndex === i}
+                className={`hand-card ${selectedCardIndex === i ? 'selected' : ''}`}
+                ref={(el) => {
+                  if (el) handCardRefs.current.set(card.value, el);
+                  else handCardRefs.current.delete(card.value);
+                }}
+                onClick={() => onSelectCard(i)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectCard(i);
+                  }
+                }}
+                onMouseEnter={() => setHoveredIndex(i)}
+                onMouseLeave={() => setHoveredIndex(null)}
+                onFocus={() => setHoveredIndex(i)}
+                onBlur={() => setHoveredIndex(null)}
+              >
+                <span className="card-name-line">{card.name} ({card.value})</span>
+                <div className="card-top">
+                  {card.faction && <span className={`faction-badge ${factionClass(card.faction)}`}>{card.faction}</span>}
+                </div>
+              </div>
+            ) : null,
+          )}
+        </div>
+
+        {/* Tooltips render OUTSIDE .hand-card (which has a hover transform) — a transformed
+            ancestor would make the fixed-position tooltip position relative to the card, not
+            the viewport. */}
+        {hoveredIndex !== null && ownHand[hoveredIndex] && (
+          <CardTooltip
+            anchorRef={{ current: handCardRefs.current.get(ownHand[hoveredIndex]!.value) ?? null }}
+            visible
+            abilityText={CARD_ABILITY_TEXT[ownHand[hoveredIndex]!.value] ?? ''}
+          />
         )}
+
+        <div className="play-button-row">
+          <button
+            className="play-button"
+            disabled={selectedCardIndex === null}
+            onClick={handlePlayButtonClick}
+          >
+            {selectedCard ? `Play ${selectedCard.name}` : 'Play'}
+          </button>
+        </div>
       </div>
-
-      <button disabled={selectedCardIndex === null} onClick={() => onPlayCard(selectedCardIndex!)}>
-        Play
-      </button>
-
-      <div>Phase: {phase}</div>
 
       {game.winner && (
-        <div role="status">{game.winner === 'draw' ? 'The game is a draw.' : game.winner === slot ? 'You win!' : 'You lose.'}</div>
+        <div className="game-over-overlay">
+          <div>
+            <div className={`game-over-title ${game.winner === 'draw' ? 'draw' : game.winner !== slot ? 'lose' : ''}`}>
+              Game Over
+            </div>
+            <div className="game-over-sub" role="status">
+              {game.winner === 'draw' ? 'The game is a draw.' : game.winner === slot ? 'You win!' : 'You lose.'}
+            </div>
+            <div className="game-over-actions">
+              {onRematch && (
+                <button className="game-over-button primary" onClick={onRematch}>
+                  Rematch
+                </button>
+              )}
+              {onExit && (
+                <button className="game-over-button" onClick={onExit}>
+                  Exit to lobby
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
-    </div>
+    </>
   );
 }

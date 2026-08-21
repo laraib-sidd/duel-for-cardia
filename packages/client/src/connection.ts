@@ -15,16 +15,16 @@ function wireRoom(joined: NonNullable<typeof room>) {
   joined.send('REQUEST_STATE', {});
 }
 
-export async function createMatch(): Promise<string> {
+export async function createMatch(displayName: string): Promise<string> {
   client = new Client(SERVER_URL);
-  const joined = await client.create('match', {});
+  const joined = await client.create('match', { displayName });
   wireRoom(joined);
   return joined.roomId;
 }
 
-export async function joinMatch(roomId: string): Promise<void> {
+export async function joinMatch(roomId: string, displayName: string): Promise<void> {
   client = new Client(SERVER_URL);
-  const joined = await client.joinById(roomId, {});
+  const joined = await client.joinById(roomId, { displayName });
   wireRoom(joined);
 }
 

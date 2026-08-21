@@ -115,4 +115,33 @@ describe('MatchRoom', () => {
 
     await client.leave();
   });
+
+  test('the state payload carries a per-client presentation block with names', async () => {
+    const room = await colyseus.createRoom('match', {});
+    const client = await colyseus.connectTo(room, { displayName: 'Laraib' });
+
+    const stateMsg = onceMessage<{ presentation: { A: { displayName: string }; B: { displayName: string }; mode: string } }>(client, 'state');
+    client.send('REQUEST_STATE', {});
+    const state = await stateMsg;
+
+    expect(state).toHaveProperty('presentation');
+    expect(state.presentation.mode).toBe('networked');
+    expect(state.presentation.A).toMatchObject({ displayName: 'Laraib', isAi: false });
+    expect(state.presentation.B).toMatchObject({ displayName: 'Waiting…', isAi: false });
+
+    await client.leave();
+  });
+
+  test('an over-long client-supplied name is clamped server-side', async () => {
+    const room = await colyseus.createRoom('match', {});
+    const client = await colyseus.connectTo(room, { displayName: 'X'.repeat(40) });
+
+    const stateMsg = onceMessage<{ presentation: { A: { displayName: string } } }>(client, 'state');
+    client.send('REQUEST_STATE', {});
+    const state = await stateMsg;
+
+    expect(state.presentation.A.displayName).toHaveLength(18);
+
+    await client.leave();
+  });
 });
