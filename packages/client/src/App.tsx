@@ -6,10 +6,12 @@ import { GameBoard, type FilteredGame } from './GameBoard.js';
 import { EncounterRow } from './EncounterRow.js';
 import { AbilityPrompt } from './AbilityPrompt.js';
 import { RulesModal } from './RulesModal.js';
+import { Onboarding } from './Onboarding.js';
 import { describePhase } from './phase-text.js';
 import { createMatch, joinMatch, playCard, chooseTarget, respond } from './connection.js';
 import { startLocal, playCard as localPlayCard, chooseTarget as localChooseTarget, respond as localRespond } from './local-connection.js';
 import { isMuted, playSound, setMuted } from './sound.js';
+import { loadProfile, saveProfile, type PlayerProfile } from './profile.js';
 
 export function App() {
   const slot = useMatchStore((s) => s.slot);
@@ -19,6 +21,7 @@ export function App() {
   const selectCard = useMatchStore((s) => s.selectCard);
   const clearSelection = useMatchStore((s) => s.clearSelection);
 
+  const [profile, setProfile] = useState<PlayerProfile | null>(() => loadProfile());
   const [roomLink, setRoomLink] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [, forceRerender] = useReducer((c) => c + 1, 0);
@@ -70,6 +73,24 @@ export function App() {
   };
 
   const isInGame = !!(slot && roomState);
+
+  // First-run gate: no profile yet -> show onboarding before the lobby.
+  if (!profile) {
+    return (
+      <div className="app">
+        <AppHeader onOpenRules={() => setShowRules(true)} />
+        <div className="board">
+          <Onboarding
+            onComplete={(p) => {
+              saveProfile(p);
+              setProfile(p);
+            }}
+          />
+        </div>
+        {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+      </div>
+    );
+  }
 
   // Rendered on both screens: the room banner must not vanish as soon as slot is assigned.
   const roomLinkBanner = roomLink ? (
