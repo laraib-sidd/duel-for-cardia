@@ -1,5 +1,6 @@
 import { createActor, type Actor } from 'xstate';
 import { AiOpponent, createMatchMachine, newMatchState } from '@cardia/engine';
+import { currentLegalChoices } from '@cardia/engine';
 import type { PlayerId } from '@cardia/engine';
 import { useMatchStore, type RoomStateSnapshot } from './store.js';
 
@@ -31,11 +32,17 @@ function filteredViewFor(slot: PlayerId) {
 function publish() {
   if (!actor) return;
   const snapshot = actor.getSnapshot();
+  const value = snapshot.value;
   const roomState: RoomStateSnapshot = {
-    value: snapshot.value,
+    value,
     game: filteredViewFor(HUMAN_SLOT),
     pendingPalaceGuardFaction: snapshot.context.pendingPalaceGuardFaction,
   };
+  // When an ability needs a choice, expose the engine's legal options so the UI
+  // renders the real target set instead of hardcoding indices.
+  if (value === 'awaitingAbilityChoice') {
+    roomState.legalChoices = currentLegalChoices(snapshot.context.game, snapshot.context.game.encounters.length - 1);
+  }
   useMatchStore.getState().setRoomState(roomState);
 }
 

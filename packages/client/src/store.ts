@@ -1,10 +1,12 @@
 import { create } from 'zustand';
-import type { Faction, PlayerId } from '@cardia/engine';
+import type { Faction, PlayerId, AbilityChoice } from '@cardia/engine';
 
 export interface RoomStateSnapshot {
   value: unknown;
   game: unknown;
   pendingPalaceGuardFaction?: Faction | null;
+  /** Engine-computed legal choices for the current ability request (when in awaitingAbilityChoice). */
+  legalChoices?: AbilityChoice[];
 }
 
 export interface MatchStore {

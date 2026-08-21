@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import type { Card, Faction, PlayerId } from '@cardia/engine';
-import type { AbilityChoice } from '@cardia/engine';
+import type { Card, Faction, PlayerId, AbilityChoice } from '@cardia/engine';
 import type { FilteredGame, FilteredEncounter } from './GameBoard.js';
 import { CARD_ABILITY_TEXT } from './card-text.js';
 import { currentEncounter, loserOwner } from './game-helpers.js';
+import { LegalChoiceGrid } from './LegalChoiceGrid.js';
 
 const FACTIONS: Faction[] = ['Rebellion', 'Academy', 'Guild', 'Dynasty'];
 
@@ -14,6 +14,8 @@ export interface AbilityPromptProps {
   pendingPalaceGuardFaction: Faction | null;
   /** Own hand, needed only for Palace Guard's opponent-response step. */
   ownHandForResponse?: Card[];
+  /** Engine-computed legal choices for the current ability (from roomState). */
+  legalChoices?: AbilityChoice[];
   onChooseTarget: (payload: AbilityChoice | { type: 'palace-guard-faction'; faction: Faction } | { type: 'palace-guard-response'; discardsHandIndex: number | null }) => void;
   onRespond: (discardsHandIndex: number | null) => void;
 }
@@ -170,7 +172,7 @@ function PalaceGuardResponse({ faction, hand, onRespond }: {
   );
 }
 
-export function AbilityPrompt({ slot, phase, game, pendingPalaceGuardFaction, ownHandForResponse, onChooseTarget, onRespond }: AbilityPromptProps) {
+export function AbilityPrompt({ slot, phase, game, pendingPalaceGuardFaction, ownHandForResponse, legalChoices, onChooseTarget, onRespond }: AbilityPromptProps) {
   const encounter = currentEncounter(game);
   if (!encounter) return null;
 
@@ -183,6 +185,19 @@ export function AbilityPrompt({ slot, phase, game, pendingPalaceGuardFaction, ow
   if (phase === 'awaitingAbilityChoice' && slot === loser) {
     const abilityText = CARD_ABILITY_TEXT[loserCard.value];
     const description = abilityText ? <p className="modal-ability-text">{abilityText}</p> : null;
+
+    // Target-choosing cards (Void Mage, Magistra, Inventor): render the engine's
+    // legal-choice grid when the wire carries it, so the player taps real targets
+    // across the whole active row — not a hardcoded index.
+    const usesLegalGrid = loserCard.value === 2 || loserCard.value === 14 || loserCard.value === 15;
+    if (usesLegalGrid && legalChoices && legalChoices.length) {
+      return (
+        <PromptModal header={loserCard.name}>
+          {description}
+          <LegalChoiceGrid game={game} choices={legalChoices} onPick={onChooseTarget} />
+        </PromptModal>
+      );
+    }
 
     switch (loserCard.value) {
       case 2:

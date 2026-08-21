@@ -110,6 +110,7 @@ export function App() {
             game={roomState!.game as FilteredGame}
             pendingPalaceGuardFaction={roomState!.pendingPalaceGuardFaction ?? null}
             ownHandForResponse={(roomState!.game as FilteredGame).players[slot!].hand.filter((c): c is NonNullable<typeof c> => c !== null)}
+            legalChoices={roomState!.legalChoices}
             onChooseTarget={handleChooseTarget}
             onRespond={handleRespond}
           />
