@@ -7,6 +7,7 @@ import {
   chooseTarget,
   respond,
   stopLocalMatch,
+  setAiThinkDelayForTests,
 } from '../src/local-match.js';
 import type { PlayerProfile } from '../src/profile.js';
 
@@ -82,6 +83,7 @@ function humanAct(): boolean {
 
 describe('local-match (zero WebSocket human-vs-AI)', () => {
   beforeEach(() => {
+    setAiThinkDelayForTests(0); // keep the AI step synchronous in tests; production uses a visible beat
     stopLocalMatch();
     useMatchStore.getState().reset();
   });
@@ -125,5 +127,14 @@ describe('local-match (zero WebSocket human-vs-AI)', () => {
 
     const game = useMatchStore.getState().roomState!.game as { winner: unknown };
     expect(game.winner).not.toBeNull();
+  });
+
+  test('the aiThinking flag is present on the snapshot and false after a resolved turn', () => {
+    setAiThinkDelayForTests(0);
+    startLocalMatch(PROFILE);
+    // With delay 0, the AI acts synchronously; after a human turn the flag is back to false.
+    expect(useMatchStore.getState().roomState).toHaveProperty('aiThinking');
+    // Full suite still reaches a state; aiThinking should be false (not mid-think) after sync drive.
+    expect(useMatchStore.getState().roomState!.aiThinking).toBe(false);
   });
 });

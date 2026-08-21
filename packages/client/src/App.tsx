@@ -117,6 +117,7 @@ export function App() {
             phaseDescription={describePhase(roomState!.value, roomState!.game as FilteredGame, slot!, roomState!.presentation)}
             game={roomState!.game as FilteredGame}
             presentation={roomState!.presentation}
+            aiThinking={roomState!.aiThinking}
             selectedCardIndex={selectedCardIndex}
             onSelectCard={selectCard}
             onPlayCard={handlePlayCard}

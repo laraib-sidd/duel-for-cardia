@@ -14,6 +14,13 @@ const AI_SLOT: PlayerId = 'B';
 let actor: MatchActor | null = null;
 let ai: AiOpponent | null = null;
 let presentation: ReturnType<typeof buildPresentation> | null = null;
+let thinkTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Cosmetic AI pacing. Surfaces the AI's turn so the game feels alive, not fake reasoning. */
+let AI_THINK_MS = 550;
+export function setAiThinkDelayForTests(ms: number): void {
+  AI_THINK_MS = ms;
+}
 
 function buildPresentation(profile: PlayerProfile) {
   const identity = aiById(profile.aiId);
@@ -46,32 +53,12 @@ function filteredViewFor(slot: PlayerId) {
   };
 }
 
-function publish() {
-  if (!actor) return;
-  const snapshot = actor.getSnapshot();
-  const value = snapshot.value;
-  const roomState: RoomStateSnapshot = {
-    value,
-    game: filteredViewFor(HUMAN_SLOT),
-    pendingPalaceGuardFaction: snapshot.context.pendingPalaceGuardFaction,
-    presentation: presentation ?? undefined,
-    eventLog: snapshot.context.eventLog,
-  };
-  // When an ability needs a choice, expose the engine's legal options so the UI
-  // renders the real target set instead of hardcoding indices.
-  if (value === 'awaitingAbilityChoice') {
-    roomState.legalChoices = currentLegalChoices(snapshot.context.game, snapshot.context.game.encounters.length - 1);
-  }
-  useMatchStore.getState().setRoomState(roomState);
-}
-
 /**
- * Let the AI act until it yields back to the human or the game ends, then
- * publish the fresh state. Called from the top level (after a human action),
- * NEVER from inside the xstate subscription: sending from within a subscribe
- * callback gets buffered by XState and reads stale — which would spin forever.
+ * Actually step the AI until it yields back to the human or the game ends.
+ * Must be called from the top level, NEVER inside the xstate subscription:
+ * sending from within a subscribe callback gets buffered and reads stale.
  */
-function drive() {
+function stepAi(): void {
   if (!actor || !ai) return;
   let guard = 0;
   while (ai.step(actor) && guard < 1000) {
@@ -81,7 +68,63 @@ function drive() {
     // Practically unreachable; guards the drive loop against a pathological state.
     console.error('[local-match] drive() hit safety cap');
   }
-  publish();
+}
+
+function clearThinkTimer(): void {
+  if (thinkTimer !== null) {
+    clearTimeout(thinkTimer);
+    thinkTimer = null;
+  }
+}
+
+/**
+ * Drive the AI after a human action, with a cosmetic presence beat.
+ * - When AI_THINK_MS === 0 (tests): run synchronously, publish immediately.
+ * - Otherwise: publish `aiThinking: true`, wait the beat, then step + publish.
+ */
+function drive(): void {
+  if (!actor || !ai) return;
+  if (AI_THINK_MS === 0) {
+    stepAi();
+    publish();
+    return;
+  }
+  clearThinkTimer();
+  aiThinking = true;
+  publishBare();
+  thinkTimer = setTimeout(() => {
+    thinkTimer = null;
+    if (!actor) return; // teardown raced the timer — never publish into a dead match
+    stepAi();
+    aiThinking = false;
+    publishBare();
+  }, AI_THINK_MS);
+}
+
+let aiThinking = false;
+
+/** Publish WITHOUT setting aiThinking (the caller manages that flag). */
+function publishBare(): void {
+  if (!actor) return;
+  const snapshot = actor.getSnapshot();
+  const value = snapshot.value;
+  const roomState: RoomStateSnapshot = {
+    value,
+    game: filteredViewFor(HUMAN_SLOT),
+    pendingPalaceGuardFaction: snapshot.context.pendingPalaceGuardFaction,
+    presentation: presentation ?? undefined,
+    eventLog: snapshot.context.eventLog,
+    aiThinking,
+  };
+  if (value === 'awaitingAbilityChoice') {
+    roomState.legalChoices = currentLegalChoices(snapshot.context.game, snapshot.context.game.encounters.length - 1);
+  }
+  useMatchStore.getState().setRoomState(roomState);
+}
+
+function publish(): void {
+  aiThinking = false;
+  publishBare();
 }
 
 /** Start a fresh local match: in-process actor + AI for slot B, zero WebSocket. */
@@ -120,9 +163,11 @@ export function respond(discardsHandIndex: number | null): void {
 
 /** Tear down the local match and return the store to its idle state. */
 export function stopLocalMatch(): void {
+  clearThinkTimer(); // never let a pending AI think-fire publish into a dead match
   actor?.stop();
   actor = null;
   ai = null;
   presentation = null;
+  aiThinking = false;
   useMatchStore.getState().reset();
 }

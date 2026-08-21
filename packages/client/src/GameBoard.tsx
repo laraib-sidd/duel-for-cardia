@@ -41,6 +41,8 @@ export interface GameBoardProps {
   game: FilteredGame;
   /** Player-facing identity for the scoreboard. Omitted when unavailable (older payload / mid-deploy). */
   presentation?: MatchPresentation;
+  /** While true, the opponent (AI) is "thinking" — show a cue (cosmetic pacing). */
+  aiThinking?: boolean;
   selectedCardIndex: number | null;
   onSelectCard: (index: number) => void;
   onPlayCard: (index: number) => void;
@@ -74,7 +76,7 @@ function SignetTrack({ count, target = 5 }: { count: number; target?: number }) 
   );
 }
 
-export function GameBoard({ slot, phase, phaseDescription, game, presentation, selectedCardIndex, onSelectCard, onPlayCard, onRematch, onExit }: GameBoardProps) {
+export function GameBoard({ slot, phase, phaseDescription, game, presentation, aiThinking, selectedCardIndex, onSelectCard, onPlayCard, onRematch, onExit }: GameBoardProps) {
   const opponent: PlayerId = slot === 'A' ? 'B' : 'A';
   const ownHand = game.players[slot].hand;
   const opponentHand = game.players[opponent].hand;
@@ -160,7 +162,10 @@ export function GameBoard({ slot, phase, phaseDescription, game, presentation, s
       </div>
 
       <div>
-        <div className="section-label">Opponent's hand</div>
+        <div className="section-label">
+          Opponent's hand
+          {aiThinking && <span className="ai-thinking-cue"> is choosing a card…</span>}
+        </div>
         <div aria-label="opponent's hand" className="opponent-hand">
           {opponentHand.map((_, i) => (
             <div key={i} aria-label="opponent's card" className="card-back">

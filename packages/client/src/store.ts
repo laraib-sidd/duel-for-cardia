@@ -26,6 +26,8 @@ export interface RoomStateSnapshot {
   presentation?: MatchPresentation;
   /** Causal narration of what happened and why (engine-emitted). */
   eventLog?: GameEvent[];
+  /** True while the local AI is "thinking" (cosmetic pacing; never fabricated reasoning). */
+  aiThinking?: boolean;
 }
 
 export interface MatchStore {
