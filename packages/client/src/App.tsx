@@ -32,17 +32,17 @@ export function App() {
   };
 
   const handleCreate = async () => {
-    const roomId = await createMatch();
+    const roomId = await createMatch(profile?.displayName ?? 'Player');
     setRoomLink(`${window.location.origin}/join/${roomId}`);
   };
 
   const handleJoin = async (codeOrLink: string) => {
     const roomId = codeOrLink.split('/').pop() ?? codeOrLink;
-    await joinMatch(roomId);
+    await joinMatch(roomId, profile?.displayName ?? 'Player');
   };
 
   const handlePlayVsAI = () => {
-    startLocal();
+    if (profile) startLocal(profile);
   };
 
   const handlePlayCard = (index: number) => {
@@ -64,7 +64,7 @@ export function App() {
   };
 
   const handleRematch = () => {
-    if (mode === 'local') startLocal();
+    if (mode === 'local' && profile) startLocal(profile);
     // Networked rematch needs a fresh room — out of scope for local-mode pass.
   };
 

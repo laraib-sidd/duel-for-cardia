@@ -8,6 +8,9 @@ import {
   respond,
   stopLocalMatch,
 } from '../src/local-match.js';
+import type { PlayerProfile } from '../src/profile.js';
+
+const PROFILE: PlayerProfile = { displayName: 'Laraib', aiId: 'morrow', difficulty: 'recommended' };
 
 type StateValue = RoomStateSnapshot['value'];
 
@@ -84,7 +87,7 @@ describe('local-match (zero WebSocket human-vs-AI)', () => {
   });
 
   test('startLocalMatch sets local mode, slot A, and an initial board state', () => {
-    startLocalMatch();
+    startLocalMatch(PROFILE);
     const { mode, slot, roomState } = useMatchStore.getState();
     expect(mode).toBe('local');
     expect(slot).toBe('A');
@@ -93,7 +96,7 @@ describe('local-match (zero WebSocket human-vs-AI)', () => {
   });
 
   test('the AI opponent (slot B) responds and a full encounter resolves in-process', () => {
-    startLocalMatch();
+    startLocalMatch(PROFILE);
 
     // Loop driving the human; the AI responds via the actor (no WebSocket).
     let guards = 0;
@@ -109,7 +112,7 @@ describe('local-match (zero WebSocket human-vs-AI)', () => {
   });
 
   test('a full human-vs-AI game reaches a winner entirely in-process', () => {
-    startLocalMatch();
+    startLocalMatch(PROFILE);
 
     let guards = 0;
     while (guards < 6000) {

@@ -3,6 +3,7 @@ import { AiOpponent, createMatchMachine, newMatchState } from '@cardia/engine';
 import { currentLegalChoices } from '@cardia/engine';
 import type { PlayerId } from '@cardia/engine';
 import { useMatchStore, type RoomStateSnapshot } from './store.js';
+import { aiById, type PlayerProfile } from './profile.js';
 
 type MatchActor = Actor<ReturnType<typeof createMatchMachine>>;
 
@@ -12,6 +13,22 @@ const AI_SLOT: PlayerId = 'B';
 
 let actor: MatchActor | null = null;
 let ai: AiOpponent | null = null;
+let presentation: ReturnType<typeof buildPresentation> | null = null;
+
+function buildPresentation(profile: PlayerProfile) {
+  const identity = aiById(profile.aiId);
+  return {
+    A: { displayName: profile.displayName, isAi: false },
+    B: {
+      displayName: identity.name,
+      isAi: true,
+      epithet: identity.epithet,
+      difficulty: profile.difficulty,
+      accent: identity.accent,
+    },
+    mode: 'local' as const,
+  };
+}
 
 /**
  * Same per-slot filtering the server applies in match-room.ts (filteredViewFor):
@@ -37,6 +54,7 @@ function publish() {
     value,
     game: filteredViewFor(HUMAN_SLOT),
     pendingPalaceGuardFaction: snapshot.context.pendingPalaceGuardFaction,
+    presentation: presentation ?? undefined,
   };
   // When an ability needs a choice, expose the engine's legal options so the UI
   // renders the real target set instead of hardcoding indices.
@@ -66,10 +84,11 @@ function drive() {
 }
 
 /** Start a fresh local match: in-process actor + AI for slot B, zero WebSocket. */
-export function startLocalMatch(): void {
+export function startLocalMatch(profile: PlayerProfile): void {
   stopLocalMatch();
   actor = createActor(createMatchMachine(newMatchState()));
   ai = new AiOpponent(AI_SLOT);
+  presentation = buildPresentation(profile);
   // Subscription only keeps the store in sync — it never drives, to avoid nested sends.
   actor.subscribe(publish);
   actor.start();
@@ -102,5 +121,6 @@ export function stopLocalMatch(): void {
   actor?.stop();
   actor = null;
   ai = null;
+  presentation = null;
   useMatchStore.getState().reset();
 }

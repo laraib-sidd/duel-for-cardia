@@ -1,5 +1,20 @@
 import { create } from 'zustand';
 import type { Faction, PlayerId, AbilityChoice } from '@cardia/engine';
+import type { Difficulty } from './profile.js';
+
+export interface SidePresentation {
+  displayName: string;
+  isAi: boolean;
+  epithet?: string;
+  difficulty?: Difficulty;
+  accent?: 'rebellion' | 'academy' | 'guild' | 'dynasty';
+}
+
+export interface MatchPresentation {
+  A: SidePresentation;
+  B: SidePresentation;
+  mode: 'local' | 'networked';
+}
 
 export interface RoomStateSnapshot {
   value: unknown;
@@ -7,6 +22,8 @@ export interface RoomStateSnapshot {
   pendingPalaceGuardFaction?: Faction | null;
   /** Engine-computed legal choices for the current ability request (when in awaitingAbilityChoice). */
   legalChoices?: AbilityChoice[];
+  /** Player-facing names/identity, separate from the rules-only game state. */
+  presentation?: MatchPresentation;
 }
 
 export interface MatchStore {

@@ -1,4 +1,5 @@
 import type { PlayerId } from '@cardia/engine';
+import type { PlayerProfile } from './profile.js';
 import {
   startLocalMatch,
   stopLocalMatch,
@@ -14,14 +15,14 @@ import {
  * App.tsx swap between "networked" and "local" with minimal branching.
  */
 
-/** Start a local human-vs-AI match. Returns undefined (no room id exists — nothing to share). */
-export function startLocal(): void {
-  startLocalMatch();
+/** Start a local human-vs-AI match for the given profile. Returns undefined (no room id — nothing to share). */
+export function startLocal(profile: PlayerProfile): void {
+  startLocalMatch(profile);
 }
 
 /** Start a fresh local match (same as startLocal — used by the Rematch button). */
-export function rematch(): void {
-  startLocalMatch();
+export function rematch(profile: PlayerProfile): void {
+  startLocalMatch(profile);
 }
 
 /** Leave the current local match and return to the lobby. */
@@ -40,4 +41,3 @@ export function chooseTarget(payload: unknown): void {
 export function respond(discardsHandIndex: number | null): void {
   localRespond(discardsHandIndex);
 }
-
