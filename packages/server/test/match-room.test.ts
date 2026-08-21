@@ -144,4 +144,20 @@ describe('MatchRoom', () => {
 
     await client.leave();
   });
+
+  test('the streamed state advertises every shared wire key the UI reads', async () => {
+    const room = await colyseus.createRoom('match', {});
+    const client = await colyseus.connectTo(room, { displayName: 'Laraib' });
+
+    const stateMsg = onceMessage<Record<string, unknown>>(client, 'state');
+    client.send('REQUEST_STATE', {});
+    const state = await stateMsg;
+
+    // Shared keys must match the client's transport-parity contract (test/transport-parity.test.ts).
+    for (const key of ['value', 'game', 'pendingPalaceGuardFaction', 'presentation', 'eventLog']) {
+      expect(state, `missing wire key: ${key}`).toHaveProperty(key);
+    }
+
+    await client.leave();
+  });
 });
