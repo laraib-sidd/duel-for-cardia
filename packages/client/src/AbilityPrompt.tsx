@@ -53,24 +53,14 @@ function FactionPicker({ header, onSubmit, onConfirmLabel = 'Confirm' }: { heade
 }
 
 function VoidMagePicker({ onSubmit }: { onSubmit: (payload: Extract<AbilityChoice, { type: 'void-mage' }>) => void }) {
-  const [clear, setClear] = useState<'modifiers' | 'ongoingTokens'>('modifiers');
+  // REMOVED: the old fallback guessed encounterIndex 0 / side cardA. A human-facing
+  // release must never submit a guessed target. Void Mage is always resolved through
+  // the AbilityStepper (which partitions real legalChoices); this picker is unreachable
+  // and intentionally left empty so the switch cannot produce a guessed payload.
+  void onSubmit;
   return (
     <PromptModal header="Void Mage">
-      <div className="modal-field">
-        <label htmlFor="void-mage-clear">Clear</label>
-        <select id="void-mage-clear" value={clear} onChange={(e) => setClear(e.target.value as 'modifiers' | 'ongoingTokens')}>
-          <option value="modifiers">Modifiers</option>
-          <option value="ongoingTokens">Ongoing tokens</option>
-        </select>
-      </div>
-      {/* The engine supplies the legal target list; for now the losing card's opposing slot is the current encounter default.
-          A richer card-grid picker is built on top of currentLegalChoices in the follow-up. */}
-      <button
-        className="modal-confirm"
-        onClick={() => onSubmit({ type: 'void-mage', target: { encounterIndex: 0, side: 'cardA' }, clear })}
-      >
-        Confirm
-      </button>
+      <p className="modal-ability-text">Waiting for legal choices from the match…</p>
     </PromptModal>
   );
 }
@@ -135,15 +125,12 @@ function MagistraPicker({ game, loser, onSubmit }: {
 }
 
 function InventorPicker({ onSubmit }: { onSubmit: (payload: Extract<AbilityChoice, { type: 'inventor' }>) => void }) {
+  // REMOVED: the old fallback guessed encounter 0 / cardA / cardB. Inventor is resolved
+  // through the AbilityStepper (distinct +/− targets from real legalChoices). Unreachable.
+  void onSubmit;
   return (
     <PromptModal header="Inventor">
-      <p className="modal-ability-text">Choose a card to +3 and a different card to -3 (build from legal choices in the follow-up).</p>
-      <button
-        className="modal-confirm"
-        onClick={() => onSubmit({ type: 'inventor', plusTarget: { encounterIndex: 0, side: 'cardA' }, minusTarget: { encounterIndex: 0, side: 'cardB' } })}
-      >
-        Confirm
-      </button>
+      <p className="modal-ability-text">Waiting for legal choices from the match…</p>
     </PromptModal>
   );
 }

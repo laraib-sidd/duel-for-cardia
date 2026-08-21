@@ -127,7 +127,9 @@ describe('AbilityPrompt', () => {
     expect(onRespond).toHaveBeenCalledWith(null);
   });
 
-  test('Void Mage (2): choose clear type, submits typed void-mage choice', async () => {
+  test('Void Mage (2) without legalChoices does NOT submit a guessed target (safe waiting state)', async () => {
+    // Regression: the old fallback submitted a hardcoded encounterIndex 0 payload.
+    // With no engine legalChoices, the UI must refuse to guess and never call onChooseTarget.
     const onChooseTarget = vi.fn();
     render(
       <AbilityPrompt
@@ -140,10 +142,10 @@ describe('AbilityPrompt', () => {
       />,
     );
 
-    await userEvent.selectOptions(screen.getByLabelText(/clear/i), 'ongoingTokens');
-    await userEvent.click(screen.getByRole('button', { name: /confirm/i }));
-
-    expect(onChooseTarget).toHaveBeenCalledWith({ type: 'void-mage', target: { encounterIndex: 0, side: 'cardA' }, clear: 'ongoingTokens' });
+    expect(screen.queryByRole('button', { name: /confirm/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/clear/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/waiting for legal choices/i)).toBeInTheDocument();
+    expect(onChooseTarget).not.toHaveBeenCalled();
   });
 
   test('Swamp Guardian (13): lists other past encounters where the losing player has a card, picks one (typed)', async () => {
@@ -194,7 +196,9 @@ describe('AbilityPrompt', () => {
     expect(onChooseTarget).toHaveBeenCalledWith({ type: 'magistra', source: { encounterIndex: 0, side: 'cardA' } });
   });
 
-  test('Inventor (15): submits a typed inventor choice with distinct +3/-3 targets', async () => {
+  test('Inventor (15) without legalChoices does NOT submit a guessed target (safe waiting state)', async () => {
+    // Regression: the old fallback submitted hardcoded encounter 0 / cardA / cardB.
+    // The distinct +3/-3 flow is engine-legal; without legalChoices the UI must refuse.
     const onChooseTarget = vi.fn();
     render(
       <AbilityPrompt
@@ -207,12 +211,8 @@ describe('AbilityPrompt', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: /confirm/i }));
-
-    expect(onChooseTarget).toHaveBeenCalledWith({
-      type: 'inventor',
-      plusTarget: { encounterIndex: 0, side: 'cardA' },
-      minusTarget: { encounterIndex: 0, side: 'cardB' },
-    });
+    expect(screen.queryByRole('button', { name: /confirm/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/waiting for legal choices/i)).toBeInTheDocument();
+    expect(onChooseTarget).not.toHaveBeenCalled();
   });
 });
