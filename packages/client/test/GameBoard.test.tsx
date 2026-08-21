@@ -84,8 +84,51 @@ describe('GameBoard', () => {
     });
     render(<GameBoard slot="A" phase="awaitingPlay" game={game} selectedCardIndex={null} onSelectCard={vi.fn()} onPlayCard={vi.fn()} />);
 
-    expect(screen.getByText(/A:\s*1/)).toBeInTheDocument();
-    expect(screen.getByText(/B:\s*0/)).toBeInTheDocument();
+    expect(screen.getByText('1 / 5')).toBeInTheDocument(); // A's signets
+    expect(screen.getByText('0 / 5')).toBeInTheDocument(); // B's signets
+  });
+
+  test('the scoreboard shows display names, not engine slots', () => {
+    const game = makeGame({ encounters: [] });
+    const presentation = {
+      A: { displayName: 'Laraib', isAi: false },
+      B: { displayName: 'Morrow', isAi: true, difficulty: 'recommended' as const },
+      mode: 'local' as const,
+    };
+    render(
+      <GameBoard slot="A" phase="awaitingPlay" game={game} presentation={presentation} selectedCardIndex={null} onSelectCard={vi.fn()} onPlayCard={vi.fn()} />,
+    );
+
+    expect(screen.getByText('Laraib')).toBeInTheDocument();
+    expect(screen.getByText('Morrow')).toBeInTheDocument();
+    expect(screen.queryByText(/^A: \d/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^B: \d/)).not.toBeInTheDocument();
+  });
+
+  test('the signet track exposes progress to assistive tech', () => {
+    const game = makeGame({
+      encounters: [
+        { cardA: { card: { value: 9, name: 'Ambusher' }, owner: 'A' }, cardB: { card: { value: 1, name: 'Hired Blade' }, owner: 'B' }, signetHolder: 'A' },
+        { cardA: { card: { value: 8, name: 'Judge' }, owner: 'A' }, cardB: { card: { value: 3, name: 'Surgeon' }, owner: 'B' }, signetHolder: 'A' },
+      ],
+    });
+    render(<GameBoard slot="A" phase="awaitingPlay" game={game} selectedCardIndex={null} onSelectCard={vi.fn()} onPlayCard={vi.fn()} />);
+
+    expect(screen.getByLabelText('2 of 5 signets')).toBeInTheDocument();
+  });
+
+  test('the AI side is explicitly tagged', () => {
+    const game = makeGame({ encounters: [] });
+    const presentation = {
+      A: { displayName: 'Laraib', isAi: false },
+      B: { displayName: 'Morrow', isAi: true, difficulty: 'recommended' as const },
+      mode: 'local' as const,
+    };
+    render(
+      <GameBoard slot="A" phase="awaitingPlay" game={game} presentation={presentation} selectedCardIndex={null} onSelectCard={vi.fn()} onPlayCard={vi.fn()} />,
+    );
+
+    expect(screen.getByText(/AI · RECOMMENDED/i)).toBeInTheDocument();
   });
 
   test('shows a winner banner once the game is over', () => {

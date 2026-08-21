@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Card, PlayerId } from '@cardia/engine';
 import { CARD_ABILITY_TEXT } from './card-text.js';
+import type { MatchPresentation } from './store.js';
 import { PlayArea } from './PlayArea.js';
 import { CardTooltip } from './CardTooltip.js';
 import { measureRect } from './animation/flip.js';
@@ -37,6 +38,8 @@ export interface GameBoardProps {
   /** Plain-English description of the current phase, computed by describePhase() in App.tsx. Falls back to `phase` if omitted. */
   phaseDescription?: string;
   game: FilteredGame;
+  /** Player-facing identity for the scoreboard. Omitted when unavailable (older payload / mid-deploy). */
+  presentation?: MatchPresentation;
   selectedCardIndex: number | null;
   onSelectCard: (index: number) => void;
   onPlayCard: (index: number) => void;
@@ -60,7 +63,17 @@ function factionClass(faction: string | undefined): string {
   return faction ? faction.toLowerCase() : '';
 }
 
-export function GameBoard({ slot, phase, phaseDescription, game, selectedCardIndex, onSelectCard, onPlayCard, onRematch, onExit }: GameBoardProps) {
+function SignetTrack({ count, target = 5 }: { count: number; target?: number }) {
+  return (
+    <div className="signet-track" aria-label={`${count} of ${target} signets`}>
+      {Array.from({ length: target }, (_, i) => (
+        <span key={i} className={`signet-pip ${i < count ? 'filled' : ''}`} aria-hidden="true" />
+      ))}
+    </div>
+  );
+}
+
+export function GameBoard({ slot, phase, phaseDescription, game, presentation, selectedCardIndex, onSelectCard, onPlayCard, onRematch, onExit }: GameBoardProps) {
   const opponent: PlayerId = slot === 'A' ? 'B' : 'A';
   const ownHand = game.players[slot].hand;
   const opponentHand = game.players[opponent].hand;
@@ -69,6 +82,10 @@ export function GameBoard({ slot, phase, phaseDescription, game, selectedCardInd
   const round = game.encounters.length;
   const handCardRefs = useRef(new Map<number, HTMLDivElement>());
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
+  // Scoreboard identity — falls back to slot labels when presentation is unavailable (older payload / mid-deploy).
+  const ownPres = presentation?.[slot] ?? { displayName: slot === 'A' ? 'Player A' : 'Player B', isAi: false };
+  const oppPres = presentation?.[opponent] ?? { displayName: opponent === 'A' ? 'Player A' : 'Player B', isAi: false };
 
   // Encounter resolution sound (win / lose / none for a tie).
   const prevEncounterCount = useRef(game.encounters.length);
@@ -107,15 +124,21 @@ export function GameBoard({ slot, phase, phaseDescription, game, selectedCardInd
       <div className="top-bar">
         <div className="scoreboard">
           <div className={`score-side ${slot === 'A' ? 'you' : 'opponent'}`}>
-            <div className="label">{slot === 'A' ? 'You' : 'Opponent'}</div>
-            <div className="value">{`A: ${countSignets(game, 'A')}`}</div>
-            <div className="deck-count">{game.players.A.deck.length} in deck</div>
+            <div className="score-name">{ownPres.displayName}</div>
+            <SignetTrack count={countSignets(game, slot)} />
+            <div className="value">{`${countSignets(game, slot)} / 5`}</div>
+            <div className="score-role">{ownPres.isAi ? 'AI' : 'YOU'}</div>
+            <div className="deck-count">{game.players[slot].deck.length} in deck</div>
           </div>
           <div className="score-divider" />
           <div className={`score-side ${slot === 'B' ? 'you' : 'opponent'}`}>
-            <div className="label">{slot === 'B' ? 'You' : 'Opponent'}</div>
-            <div className="value">{`B: ${countSignets(game, 'B')}`}</div>
-            <div className="deck-count">{game.players.B.deck.length} in deck</div>
+            <div className="score-name">{oppPres.displayName}</div>
+            <SignetTrack count={countSignets(game, opponent)} />
+            <div className="value">{`${countSignets(game, opponent)} / 5`}</div>
+            <div className="score-role">
+              {oppPres.isAi ? `AI${oppPres.difficulty ? ` · ${oppPres.difficulty.toUpperCase()}` : ''}` : 'YOU'}
+            </div>
+            <div className="deck-count">{game.players[opponent].deck.length} in deck</div>
           </div>
           <div className="score-target">first to 5 signets wins · Encounter {round}</div>
         </div>

@@ -358,6 +358,43 @@ body {
   line-height: 1;
 }
 
+.signet-track {
+  display: flex;
+  gap: 5px;
+  margin: 6px 0 4px;
+}
+.signet-pip {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: transparent;
+}
+.signet-pip.filled {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+@keyframes signetGain {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.5); }
+  100% { transform: scale(1); }
+}
+.signet-pip.just-gained {
+  animation: signetGain 420ms ease-out;
+}
+
+.score-name {
+  font-family: 'Georgia', serif;
+  font-size: 16px;
+}
+.score-role {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  margin-top: 2px;
+}
+
 .score-side.you .value {
   color: var(--accent);
 }
@@ -1128,7 +1165,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .play-area-card,
-  .play-area-card.winner {
+  .play-area-card.winner,
+  .signet-pip.just-gained {
     animation: none !important;
   }
 }

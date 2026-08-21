@@ -115,6 +115,7 @@ export function App() {
             phase={typeof roomState!.value === 'string' ? roomState!.value : JSON.stringify(roomState!.value)}
             phaseDescription={describePhase(roomState!.value, roomState!.game as FilteredGame, slot!)}
             game={roomState!.game as FilteredGame}
+            presentation={roomState!.presentation}
             selectedCardIndex={selectedCardIndex}
             onSelectCard={selectCard}
             onPlayCard={handlePlayCard}
