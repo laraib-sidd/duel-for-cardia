@@ -15,7 +15,7 @@ import { newMatchState } from './match-state.js';
 type MatchActor = Actor<ReturnType<typeof createMatchMachine>>;
 
 const DEFAULT_WEIGHTS: AiWeights = { abilityAppetite: 0.5, volatility: 0.15, denial: 0.5, comboAppetite: 0.3 };
-const DEFAULT_SKILL: AiSkill = { simulateAbilities: true, modelOpponent: true, topN: 1 };
+const DEFAULT_SKILL: AiSkill = { simulateAbilities: true, modelOpponent: true, topN: 1, volatilityBonus: 0 };
 
 function currentLoser(game: GameState): { slot: EncounterSlot; owner: PlayerId } | null {
   const slot = game.encounters[game.encounters.length - 1];

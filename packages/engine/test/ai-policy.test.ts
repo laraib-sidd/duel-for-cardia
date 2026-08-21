@@ -5,8 +5,8 @@ import { resolveEncounter } from '../src/encounter.js';
 import { makeGame, played, card } from './fixtures.js';
 import { countSignets } from '../src/win-conditions.js';
 
-const q: AiSkill = { simulateAbilities: true, modelOpponent: true, topN: 1 };
-const nq: AiSkill = { simulateAbilities: false, modelOpponent: false, topN: 1 };
+const q: AiSkill = { simulateAbilities: true, modelOpponent: true, topN: 1, volatilityBonus: 0 };
+const nq: AiSkill = { simulateAbilities: false, modelOpponent: false, topN: 1, volatilityBonus: 0 };
 const det = () => 0.5;
 
 describe('chooseAbility', () => {

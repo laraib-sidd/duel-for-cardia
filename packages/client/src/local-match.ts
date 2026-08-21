@@ -1,5 +1,5 @@
 import { createActor, type Actor } from 'xstate';
-import { AiOpponent, createMatchMachine, newMatchState } from '@cardia/engine';
+import { AiOpponent, createMatchMachine, newMatchState, PERSONALITIES, SKILLS } from '@cardia/engine';
 import { currentLegalChoices } from '@cardia/engine';
 import type { PlayerId } from '@cardia/engine';
 import { useMatchStore, type RoomStateSnapshot } from './store.js';
@@ -88,7 +88,8 @@ function drive() {
 export function startLocalMatch(profile: PlayerProfile): void {
   stopLocalMatch();
   actor = createActor(createMatchMachine(newMatchState()));
-  ai = new AiOpponent(AI_SLOT);
+  // The AI uses the profile's personality (Morrow/Veyra/Orrin) and difficulty (skill).
+  ai = new AiOpponent(AI_SLOT, PERSONALITIES[profile.aiId] ?? PERSONALITIES.morrow, SKILLS[profile.difficulty]);
   presentation = buildPresentation(profile);
   // Subscription only keeps the store in sync — it never drives, to avoid nested sends.
   actor.subscribe(publish);

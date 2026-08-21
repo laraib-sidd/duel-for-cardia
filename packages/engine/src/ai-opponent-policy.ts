@@ -29,6 +29,8 @@ export interface AiSkill {
   modelOpponent: boolean;
   /** Choose uniformly among the top-N scored moves (1 = always the best). */
   topN: number;
+  /** Added to the personality's volatility — higher tiers plan more steadily, lower tiers flail more. */
+  volatilityBonus: number;
 }
 
 /** Value of *triggering* this card's ability (by losing), in signet-equivalents. Grounded in card-text.ts. */
@@ -38,7 +40,7 @@ const ABILITY_VALUE: Record<number, number> = {
 };
 
 const defaultWeights: AiWeights = { abilityAppetite: 0.5, volatility: 0.15, denial: 0.5, comboAppetite: 0.3 };
-const defaultSkill: AiSkill = { simulateAbilities: true, modelOpponent: true, topN: 1 };
+const defaultSkill: AiSkill = { simulateAbilities: true, modelOpponent: true, topN: 1, volatilityBonus: 0 };
 
 function pickTopN<T>(scored: Array<{ item: T; score: number }>, topN: number, rng: () => number): T {
   if (scored.length === 0) throw new Error('pickTopN on empty scored list');
@@ -107,7 +109,7 @@ export function chooseAbility(
     // the opponent's real cards. applyValidatedChoice is pure; the live game is untouched.
     const candidate = applyValidatedChoice(simHand(view.game, view, rng), choice);
     let score = signetDiff(view, candidate); // true lookahead signet differential
-    score += (rng() - 0.5) * 2 * weights.volatility * 4;
+    score += (rng() - 0.5) * 2 * (weights.volatility + skill.volatilityBonus) * 4;
     return { item: choice, score };
   });
   return pickTopN(scored, skill.topN, rng);
@@ -144,7 +146,7 @@ export function chooseHandIndex(
 
     const ability = ABILITY_VALUE[c.value] ?? 0.4;
     const ev = winP * 1.0 + loseP * ability * weights.abilityAppetite + comboBonus(c.value, view, weights);
-    const noise = (rng() - 0.5) * 2 * weights.volatility * 3;
+    const noise = (rng() - 0.5) * 2 * (weights.volatility + skill.volatilityBonus) * 3;
     return { item: i, score: ev + noise };
   });
 
