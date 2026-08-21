@@ -87,7 +87,7 @@ export function PlayArea({ slot, encounter, animationKey, presentation }: PlayAr
       ? 'You'
       : presentation?.[encounter.signetHolder]?.displayName ?? `Player ${encounter.signetHolder}`
     : null;
-  const outcomeText = winnerPres ? `${winnerPres} wins the encounter` : 'Tied encounter';
+  const outcomeText = winnerPres ? `${winnerPres} win${winnerPres === 'You' ? '' : 's'} the encounter` : 'Tied encounter';
 
   const ownSideIsA = encounter.cardA.owner === slot;
 

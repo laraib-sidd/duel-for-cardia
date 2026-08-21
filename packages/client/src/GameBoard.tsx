@@ -76,6 +76,28 @@ function SignetTrack({ count, target = 5 }: { count: number; target?: number }) 
   );
 }
 
+/** A public discard pile (graveyard). Discards are open information in Cardia. */
+function DiscardPile({ label, cards, own = false }: { label: string; cards: Card[]; own?: boolean }) {
+  return (
+    <div className={`discard-pile ${own ? '' : 'opponent'}`} aria-label={`${label} discard pile`}>
+      <span className="discard-pile-label">
+        {label} · {cards.length} discarded
+      </span>
+      {cards.length === 0 ? (
+        <span className="discard-pile-empty">—</span>
+      ) : (
+        <span className="discard-pile-cards" aria-label="discarded cards">
+          {cards.map((c, i) => (
+            <span key={i} className="discard-card-chip">
+              {c.name}
+            </span>
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function GameBoard({ slot, phase, phaseDescription, game, presentation, aiThinking, selectedCardIndex, onSelectCard, onPlayCard, onRematch, onExit }: GameBoardProps) {
   const opponent: PlayerId = slot === 'A' ? 'B' : 'A';
   const ownHand = game.players[slot].hand;
@@ -183,6 +205,12 @@ export function GameBoard({ slot, phase, phaseDescription, game, presentation, a
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Discard piles (graveyard) — public information, shown so discarded cards have a visible home. */}
+      <div className="discard-row">
+        <DiscardPile label={oppPres.displayName} cards={game.players[opponent].discard} />
+        <DiscardPile label="you" cards={game.players[slot].discard} own />
       </div>
 
       <PlayArea

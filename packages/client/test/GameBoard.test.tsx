@@ -139,4 +139,18 @@ describe('GameBoard', () => {
     expect(screen.getByText('Game Over')).toBeInTheDocument();
     expect(screen.getByText('You win!', { selector: '.game-over-sub' })).toBeInTheDocument();
   });
+
+  test('renders public discard piles so discarded cards have a visible home', () => {
+    const game = makeGame({
+      players: {
+        A: { hand: [{ value: 15, name: 'Inventor' }], deck: [], discard: [{ value: 9, name: 'Ambusher' }, { value: 3, name: 'Surgeon' }] },
+        B: { hand: [null], deck: [], discard: [{ value: 1, name: 'Hired Blade' }] },
+      },
+    });
+    render(<GameBoard slot="A" phase="awaitingPlay" game={game} selectedCardIndex={null} onSelectCard={vi.fn()} onPlayCard={vi.fn()} />);
+
+    expect(screen.getByLabelText(/you discard pile/i)).toHaveTextContent(/Ambusher/);
+    expect(screen.getByLabelText(/you discard pile/i)).toHaveTextContent(/2 discarded/);
+    expect(screen.getByLabelText(/player b discard pile/i)).toHaveTextContent(/Hired Blade/);
+  });
 });
