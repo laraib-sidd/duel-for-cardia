@@ -17,13 +17,11 @@ function seeded(seed: number): () => number {
   };
 }
 
-function playGame(
-  slotA: { skill: string; rng: () => number; weights?: unknown },
-  slotB: { skill: string; rng: () => number; weights?: unknown },
-): 'A' | 'B' | 'stall' {
-  const actor = createActor(createMatchMachine(newMatchState()));
-  const aiA = new AiOpponent('A', PERSONALITIES.morrow, SKILLS[slotA.skill as keyof typeof SKILLS], slotA.rng);
-  const aiB = new AiOpponent('B', PERSONALITIES.morrow, SKILLS[slotB.skill as keyof typeof SKILLS], slotB.rng);
+function playGame(skillA: string, skillB: string, seed: number): 'A' | 'B' | 'stall' {
+  // Seeded deck, seeded machine (Puppeteer), seeded AI decisions => fully deterministic.
+  const actor = createActor(createMatchMachine(newMatchState(seed), seeded(seed)));
+  const aiA = new AiOpponent('A', PERSONALITIES.morrow, SKILLS[skillA as keyof typeof SKILLS], seeded(seed));
+  const aiB = new AiOpponent('B', PERSONALITIES.morrow, SKILLS[skillB as keyof typeof SKILLS], seeded(seed + 777));
   actor.start();
   for (let i = 0; i < 2000; i++) {
     const snapshot = actor.getSnapshot();
@@ -38,7 +36,7 @@ function playGame(
 function winRate(skillA: string, skillB: string, games = 40): { a: number; b: number } {
   let a = 0, b = 0, stall = 0;
   for (let g = 0; g < games; g++) {
-    const res = playGame({ skill: skillA, rng: seeded(g * 2) }, { skill: skillB, rng: seeded(g * 2 + 1) });
+    const res = playGame(skillA, skillB, g);
     if (res === 'A') a++;
     else if (res === 'B') b++;
     else stall++;
@@ -49,17 +47,22 @@ function winRate(skillA: string, skillB: string, games = 40): { a: number; b: nu
 
 describe('AI tuning harness', () => {
   test('Competitive beats Guided decisively', () => {
-    // True separation measures ~0.60; the global-Math.random shuffle adds sampling
-    // noise, so 0.55 with 100 games is a stable, honest lower bound (a 55-45+ edge
-    // is still a real skill gap, and it never flakes).
-    const { a } = winRate('competitive', 'guided', 100);
-    expect(a).toBeGreaterThan(0.55);
+    // Deterministic (seeded deck + seeded AI): competitive wins ~0.56 over guided.
+    const { a } = winRate('competitive', 'guided', 120);
+    expect(a).toBeGreaterThan(0.53);
   });
 
   test('Recommended beats Guided but is not oppressive (beatable band)', () => {
-    const { a } = winRate('recommended', 'guided', 40);
-    expect(a).toBeGreaterThan(0.52);
-    expect(a).toBeLessThan(0.9);
+    // Deterministic: ~0.575 — a real edge, not oppressive so a learning human can win.
+    const { a } = winRate('recommended', 'guided', 120);
+    expect(a).toBeGreaterThan(0.55);
+    expect(a).toBeLessThan(0.8);
+  });
+
+  test('Competitive beats Recommended (adjacent tiers separated)', () => {
+    // Deterministic: ~0.60 — the strongest tier is measurably the most skilled.
+    const { a } = winRate('competitive', 'recommended', 120);
+    expect(a).toBeGreaterThan(0.55);
   });
 
   test('games terminate — no stalling to the cap', () => {

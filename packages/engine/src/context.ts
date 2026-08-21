@@ -11,8 +11,10 @@ export interface MatchContext {
   pendingPalaceGuardFaction: Faction | null;
   /** Human-readable narration of what happened and why (never in GameState). */
   eventLog: GameEvent[];
+  /** Random source. Defaults to Math.random; seedable for reproducible tests/harness. */
+  rng: () => number;
 }
 
-export function initialContext(game: GameState): MatchContext {
-  return { game, pendingCardA: null, pendingCardB: null, pendingPalaceGuardFaction: null, eventLog: [] };
+export function initialContext(game: GameState, rng: () => number = Math.random): MatchContext {
+  return { game, pendingCardA: null, pendingCardB: null, pendingPalaceGuardFaction: null, eventLog: [], rng };
 }

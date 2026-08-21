@@ -35,7 +35,7 @@ const PUPPETEER_VALUE = 10;
  * player choice — so it's rolled server-side and applied automatically,
  * never routed through awaitingAbilityChoice.
  */
-function resolvePuppeteerIfPresent(game: GameState): GameState {
+function resolvePuppeteerIfPresent(game: GameState, rng: () => number): GameState {
   const slot = game.encounters[game.encounters.length - 1];
   if (!slot) return game;
   const loser = loserOf(slot);
@@ -45,7 +45,7 @@ function resolvePuppeteerIfPresent(game: GameState): GameState {
   const opponentHandSize = game.players[opponent].hand.length;
   if (opponentHandSize === 0) return activatePhase2(game, { [PUPPETEER_VALUE]: makePuppeteerResolver({ handIndex: 0 }) });
 
-  const handIndex = Math.floor(Math.random() * opponentHandSize);
+  const handIndex = Math.floor(rng() * opponentHandSize);
   return activatePhase2(game, { [PUPPETEER_VALUE]: makePuppeteerResolver({ handIndex }) });
 }
 
@@ -125,10 +125,10 @@ function buildRoundEvents(context: MatchContext, settledGame: GameState): GameEv
   return events;
 }
 
-export function createMatchMachine(initialGame: GameState) {
+export function createMatchMachine(initialGame: GameState, rng: () => number = Math.random) {
   return createMachine({
     types: {} as { context: MatchContext; events: MatchEvent },
-    context: initialContext(initialGame),
+    context: initialContext(initialGame, rng),
     id: 'match',
     initial: 'awaitingPlay',
     states: {
@@ -258,7 +258,7 @@ export function createMatchMachine(initialGame: GameState) {
           // server-rolled replacement), then settle every affected encounter so
           // retroactive influence/token changes move signets correctly. Settlement is
           // non-triggering — a past card that newly loses never fires its own ability.
-          const afterAbility = activatePhase2(resolvePuppeteerIfPresent(context.game), deckIResolvers);
+          const afterAbility = activatePhase2(resolvePuppeteerIfPresent(context.game, context.rng), deckIResolvers);
           const settled = settleAllEncounters(afterAbility, 'phase-2-ability');
           const round = settled.game.encounters.length;
           const roundEvents = buildRoundEvents(context, settled.game);

@@ -13,6 +13,8 @@ import { createMatch, joinMatch, playCard, chooseTarget, respond } from './conne
 import { startLocal, playCard as localPlayCard, chooseTarget as localChooseTarget, respond as localRespond } from './local-connection.js';
 import { isMuted, playSound, setMuted } from './sound.js';
 import { loadProfile, saveProfile, type PlayerProfile } from './profile.js';
+import { nextHint, loadSeenHints, saveSeenHints, type CoachHint } from './coaching.js';
+import { CoachHintBanner } from './CoachHintBanner.js';
 
 export function App() {
   const slot = useMatchStore((s) => s.slot);
@@ -25,7 +27,22 @@ export function App() {
   const [profile, setProfile] = useState<PlayerProfile | null>(() => loadProfile());
   const [roomLink, setRoomLink] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
+  const [seenHints, setSeenHints] = useState<Set<string>>(() => loadSeenHints());
   const [, forceRerender] = useReducer((c) => c + 1, 0);
+
+  const dismissHint = () => {
+    const next = new Set(seenHints);
+    // Compute the current hint so we can mark it seen.
+    if (slot && roomState) {
+      const hint = nextHint(roomState.eventLog ?? [], next, slot);
+      if (hint) next.add(hint.id);
+    }
+    saveSeenHints(next);
+    setSeenHints(next);
+  };
+
+  const activeHint: CoachHint | null =
+    slot && roomState ? nextHint(roomState.eventLog ?? [], seenHints, slot) : null;
 
   const handleToggleMute = () => {
     setMuted(!isMuted());
@@ -124,6 +141,7 @@ export function App() {
             onRematch={handleRematch}
             onExit={handleExit}
           />
+          {activeHint && <CoachHintBanner hint={activeHint} onDismiss={dismissHint} />}
           <div>
             <div className="section-label">Encounter history</div>
             <EncounterRow encounters={(roomState!.game as FilteredGame).encounters.slice(0, -1)} />

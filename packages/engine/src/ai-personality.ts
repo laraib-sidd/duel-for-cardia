@@ -16,7 +16,7 @@ export const PERSONALITIES: Record<string, AiWeights> = {
 };
 
 export const SKILLS: Record<'guided' | 'recommended' | 'competitive', AiSkill> = {
-  guided:      { simulateAbilities: false, modelOpponent: false, topN: 4, volatilityBonus: 0.4 },
+  guided:      { simulateAbilities: false, modelOpponent: false, topN: 4, volatilityBonus: 0.9 },
   recommended: { simulateAbilities: true,  modelOpponent: true,  topN: 2, volatilityBonus: 0.1 },
   competitive: { simulateAbilities: true,  modelOpponent: true,  topN: 1, volatilityBonus: 0 },
 };
