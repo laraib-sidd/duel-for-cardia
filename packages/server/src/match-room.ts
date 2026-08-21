@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import { createActor, type Actor } from 'xstate';
-import { createMatchMachine, newMatchState, type GameState, type PlayerId } from '@cardia/engine';
+import { createMatchMachine, newMatchState, currentLegalChoices, type GameState, type PlayerId } from '@cardia/engine';
 
 type MatchActor = Actor<ReturnType<typeof createMatchMachine>>;
 
@@ -13,6 +13,19 @@ function filteredViewFor(slot: PlayerId, game: GameState) {
       ...game.players,
       [opponent]: { ...game.players[opponent], hand: game.players[opponent].hand.map(() => null) },
     },
+  };
+}
+
+function statePayloadFor(slot: PlayerId, snapshot: ReturnType<MatchActor['getSnapshot']>) {
+  const value = snapshot.value;
+  return {
+    value,
+    game: filteredViewFor(slot, snapshot.context.game),
+    pendingPalaceGuardFaction: snapshot.context.pendingPalaceGuardFaction,
+    legalChoices:
+      value === 'awaitingAbilityChoice'
+        ? currentLegalChoices(snapshot.context.game, snapshot.context.game.encounters.length - 1)
+        : undefined,
   };
 }
 
@@ -53,12 +66,7 @@ export class MatchRoom extends Room {
     const slot = this.playerSlots[client.sessionId];
     if (!slot) return;
     client.send('assignedSlot', { slot });
-    const snapshot = this.actor.getSnapshot();
-    client.send('state', {
-      value: snapshot.value,
-      game: filteredViewFor(slot, snapshot.context.game),
-      pendingPalaceGuardFaction: snapshot.context.pendingPalaceGuardFaction,
-    });
+    client.send('state', statePayloadFor(slot, this.actor.getSnapshot()));
   }
 
   broadcastState() {
@@ -66,11 +74,7 @@ export class MatchRoom extends Room {
     for (const client of this.clients) {
       const slot = this.playerSlots[client.sessionId];
       if (!slot) continue;
-      client.send('state', {
-        value: snapshot.value,
-        game: filteredViewFor(slot, snapshot.context.game),
-        pendingPalaceGuardFaction: snapshot.context.pendingPalaceGuardFaction,
-      });
+      client.send('state', statePayloadFor(slot, snapshot));
     }
   }
 }
