@@ -136,6 +136,7 @@ describe('GameBoard', () => {
       <GameBoard slot="A" phase="gameOver" game={makeGame({ winner: 'A' })} selectedCardIndex={null} onSelectCard={vi.fn()} onPlayCard={vi.fn()} />,
     );
 
-    expect(screen.getByText(/you win/i)).toBeInTheDocument();
+    expect(screen.getByText('Game Over')).toBeInTheDocument();
+    expect(screen.getByText('You win!', { selector: '.game-over-sub' })).toBeInTheDocument();
   });
 });

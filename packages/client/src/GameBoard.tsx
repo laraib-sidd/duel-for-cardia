@@ -124,6 +124,16 @@ export function GameBoard({ slot, phase, phaseDescription, game, presentation, a
 
   return (
     <>
+      {/* Screen-reader live region: announces state changes that are otherwise visual-only. */}
+      <div aria-live="polite" role="status" className="sr-only">
+        {aiThinking
+          ? 'Your opponent is choosing a card.'
+          : game.winner
+            ? `${game.winner === slot ? 'You win' : game.winner === 'draw' ? 'The game is a draw' : 'You lose'} the game.`
+            : game.encounters.length
+              ? `Encounter ${game.encounters.length} resolved.`
+              : ''}
+      </div>
       <div className="top-bar">
         <div className="scoreboard">
           <div className={`score-side ${slot === 'A' ? 'you' : 'opponent'}`}>

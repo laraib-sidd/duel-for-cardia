@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DECK_I } from '@cardia/engine';
 import { CARD_ABILITY_TEXT } from './card-text.js';
 
@@ -27,6 +27,17 @@ const HOW_TO_PLAY: { heading: string; body: string }[] = [
 
 export function RulesModal({ onClose }: RulesModalProps) {
   const [tab, setTab] = useState<'howto' | 'cards'>('howto');
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+
+  // Focus the close button on open; Escape closes (keyboard accessibility).
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   return (
     <div className="modal-overlay">
@@ -65,7 +76,9 @@ export function RulesModal({ onClose }: RulesModalProps) {
         )}
 
         <div className="rules-modal-close">
-          <button onClick={onClose}>Close</button>
+          <button ref={closeRef} onClick={onClose}>
+            Close
+          </button>
         </div>
       </div>
     </div>
