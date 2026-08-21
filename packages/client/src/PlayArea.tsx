@@ -21,14 +21,15 @@ export interface PlayAreaProps {
   presentation?: { A: { displayName: string; isAi: boolean }; B: { displayName: string; isAi: boolean } };
 }
 
-function PlayAreaCard({ pc, isWinner }: { pc: FilteredPlayedCard; isWinner: boolean }) {
+function PlayAreaCard({ pc, isWinner, isLoser }: { pc: FilteredPlayedCard; isWinner: boolean; isLoser: boolean }) {
   const abilityText = CARD_ABILITY_TEXT[pc.card.value];
   const modifierSum = (pc.modifiers ?? []).reduce((t, m) => t + m, 0);
   const hasModifiers = modifierSum !== 0;
   const hasTokens = (pc.ongoingTokens ?? []).length > 0;
   const breakDown = hasModifiers || hasTokens;
+  const status = isWinner ? 'won' : isLoser ? 'lost' : '';
   return (
-    <div className={`play-area-card ${factionClass(pc.card.faction)} ${isWinner ? 'winner' : ''}`}>
+    <div className={`play-area-card ${factionClass(pc.card.faction)} ${isWinner ? 'winner' : ''} ${status ? `status-${status}` : ''}`}>
       {isWinner && <span className="play-area-crown">👑</span>}
       {pc.card.faction && <span className={`faction-badge ${factionClass(pc.card.faction)}`}>{pc.card.faction}</span>}
       <div className="play-area-card-name">{pc.card.name}</div>
@@ -42,6 +43,7 @@ function PlayAreaCard({ pc, isWinner }: { pc: FilteredPlayedCard; isWinner: bool
           </small>
         </div>
       )}
+      {status && <div className={`play-area-card-status ${status}`}>{status === 'won' ? 'Wins' : 'Loses'}</div>}
       {abilityText && (
         <div className="play-area-card-ability">
           <small>{abilityText}</small>
@@ -98,11 +100,11 @@ export function PlayArea({ slot, encounter, animationKey, presentation }: PlayAr
           replay automatically — no manual double-rAF class toggling needed. */}
       <div className="play-area-cards" key={animationKey ?? 0}>
         <div ref={ownSideIsA ? ownCardRef : null}>
-          <PlayAreaCard pc={encounter.cardA} isWinner={aIsWinner} />
+          <PlayAreaCard pc={encounter.cardA} isWinner={aIsWinner} isLoser={!aIsWinner && loser === encounter.cardA.owner} />
         </div>
         <div className="play-area-vs">VS</div>
         <div ref={ownSideIsA ? null : ownCardRef}>
-          <PlayAreaCard pc={encounter.cardB} isWinner={bIsWinner} />
+          <PlayAreaCard pc={encounter.cardB} isWinner={bIsWinner} isLoser={!bIsWinner && loser === encounter.cardB.owner} />
         </div>
       </div>
       <div className="play-area-outcome">

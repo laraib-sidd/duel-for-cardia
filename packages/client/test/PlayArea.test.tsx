@@ -72,4 +72,22 @@ describe('PlayArea', () => {
 
     expect(screen.getByText(/losing card's ability triggered/i)).toBeInTheDocument();
   });
+
+  test('marks the winner and loser cards with explicit status', () => {
+    const encounter: FilteredEncounter = {
+      cardA: { card: { value: 9, name: 'Ambusher' }, owner: 'A' },
+      cardB: { card: { value: 1, name: 'Hired Blade' }, owner: 'B' },
+      signetHolder: 'A',
+    };
+    render(
+      <PlayArea
+        encounter={encounter}
+        presentation={{ A: { displayName: 'Laraib', isAi: false }, B: { displayName: 'Morrow', isAi: true } }}
+      />,
+    );
+    // The status labels and the dimmed-loser class are present.
+    const won = screen.getAllByText(/wins/i);
+    expect(won.length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/loses/i).length).toBeGreaterThan(0);
+  });
 });

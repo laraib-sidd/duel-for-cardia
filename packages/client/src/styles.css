@@ -933,15 +933,34 @@ body {
 
 .hand-card {
   width: 148px;
-  background: var(--bg-panel);
+  background: linear-gradient(180deg, var(--bg-panel-raised) 0%, var(--bg-panel) 100%);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 14px 12px;
+  padding: 0 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   cursor: pointer;
+  position: relative;
+  overflow: hidden;
   transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.card-faction-strip {
+  height: 6px;
+  margin: 0 -12px;
+  margin-bottom: 8px;
+}
+.card-faction-strip.rebellion { background: var(--rebellion); }
+.card-faction-strip.academy { background: var(--academy); }
+.card-faction-strip.guild { background: var(--guild); }
+.card-faction-strip.dynasty { background: var(--dynasty); }
+
+.hand-card .card-value {
+  font-size: 34px;
+  line-height: 1;
+  font-weight: bold;
+  color: var(--text);
 }
 
 .hand-card:hover {
@@ -1587,6 +1606,25 @@ body {
 .play-area-card.winner {
   border-color: var(--accent);
   animation: cardFlyIn 320ms ease-out, winnerPulse 500ms ease-out 320ms;
+}
+
+.play-area-card.status-lost {
+  opacity: 0.6;
+}
+
+.play-area-card-status {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: bold;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  margin-top: 6px;
+}
+.play-area-card-status.won {
+  color: var(--success);
+}
+.play-area-card-status.lost {
+  color: var(--text-faint);
 }
 
 .play-area-crown {

@@ -247,7 +247,9 @@ export function GameBoard({ slot, phase, phaseDescription, game, presentation, a
                 onFocus={() => setHoveredIndex(i)}
                 onBlur={() => setHoveredIndex(null)}
               >
-                <span className="card-name-line">{card.name} ({card.value})</span>
+                <div className={`card-faction-strip ${factionClass(card.faction)}`} aria-hidden="true" />
+                <div className="card-value">{card.value}</div>
+                <span className="card-name-line">{card.name}</span>
                 <div className="card-top">
                   {card.faction && <span className={`faction-badge ${factionClass(card.faction)}`}>{card.faction}</span>}
                 </div>
