@@ -3,7 +3,7 @@ import type { Card, Faction, PlayerId, AbilityChoice } from '@cardia/engine';
 import type { FilteredGame, FilteredEncounter } from './GameBoard.js';
 import { CARD_ABILITY_TEXT } from './card-text.js';
 import { currentEncounter, loserOwner } from './game-helpers.js';
-import { LegalChoiceGrid } from './LegalChoiceGrid.js';
+import { AbilityStepper } from './AbilityStepper.js';
 
 const FACTIONS: Faction[] = ['Rebellion', 'Academy', 'Guild', 'Dynasty'];
 
@@ -186,15 +186,23 @@ export function AbilityPrompt({ slot, phase, game, pendingPalaceGuardFaction, ow
     const abilityText = CARD_ABILITY_TEXT[loserCard.value];
     const description = abilityText ? <p className="modal-ability-text">{abilityText}</p> : null;
 
-    // Target-choosing cards (Void Mage, Magistra, Inventor): render the engine's
-    // legal-choice grid when the wire carries it, so the player taps real targets
-    // across the whole active row — not a hardcoded index.
-    const usesLegalGrid = loserCard.value === 2 || loserCard.value === 14 || loserCard.value === 15;
-    if (usesLegalGrid && legalChoices && legalChoices.length) {
+    // Multi-step target cards (Void Mage, Inventor, Magistra): use a guided stepper
+    // that partitions the engine's legal choices. Cancel never sends to the engine;
+    // the machine stays in awaitingAbilityChoice and its 120s timeout is the safety net.
+    const usesStepper = loserCard.value === 2 || loserCard.value === 14 || loserCard.value === 15;
+    if (usesStepper && legalChoices && legalChoices.length) {
       return (
         <PromptModal header={loserCard.name}>
           {description}
-          <LegalChoiceGrid game={game} choices={legalChoices} onPick={onChooseTarget} />
+          <AbilityStepper
+            game={game}
+            choices={legalChoices}
+            cardValue={loserCard.value}
+            onSubmit={(choice) => onChooseTarget(choice)}
+            onCancel={() => {
+              /* cancel is UI-local: no engine event; the 120s timeout remains the safety net */
+            }}
+          />
         </PromptModal>
       );
     }

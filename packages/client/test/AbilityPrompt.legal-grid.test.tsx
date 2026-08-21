@@ -20,17 +20,18 @@ function makeGame(encounters: FilteredGame['encounters']): FilteredGame {
   };
 }
 
-describe('AbilityPrompt renders engine legal-choice grid', () => {
-  test('Void Mage (2): tap any active card, not just encounter 0', async () => {
+describe('AbilityPrompt renders the guided legal-choice stepper', () => {
+  test('Void Mage (2): pick a clear type, then tap any active card, then confirm', async () => {
     const onPick = vi.fn();
-    // Void Mage (B) is the loser in encounter 1; legal choices target active cards.
+    // Void Mage (B) is the loser; legal choices target active cards across the row.
     const game = makeGame([
       encounter(15, 'A', 'Inventor'),
       encounter(2, 'B', 'Void Mage'),
     ]);
     const choices: AbilityChoice[] = [
       { type: 'void-mage', target: { encounterIndex: 0, side: 'cardA' }, clear: 'modifiers' },
-      { type: 'void-mage', target: { encounterIndex: 0, side: 'cardB' }, clear: 'ongoingTokens' },
+      { type: 'void-mage', target: { encounterIndex: 0, side: 'cardB' }, clear: 'modifiers' },
+      { type: 'void-mage', target: { encounterIndex: 1, side: 'cardA' }, clear: 'ongoingTokens' },
     ];
 
     render(
@@ -45,10 +46,18 @@ describe('AbilityPrompt renders engine legal-choice grid', () => {
       />,
     );
 
-    // The grid yields 2 tappable clear options (cardA / cardB targets).
-    const buttons = screen.getAllByRole('button', { name: /clear/i });
-    expect(buttons).toHaveLength(2);
-    await userEvent.click(buttons[1]);
-    expect(onPick).toHaveBeenCalledWith(choices[1]);
+    // Step 1: the stepper surfaces the two clear types.
+    await userEvent.click(screen.getByRole('button', { name: /clear modifiers/i }));
+
+    // Step 2: two "modifiers" target cards are offered (enc0 cardA and enc0 cardB).
+    const targets = screen.getAllByRole('button', { name: /encounter/i });
+    expect(targets).toHaveLength(2);
+
+    // Pick the second target (enc0 cardB) and confirm.
+    await userEvent.click(targets[1]);
+    await userEvent.click(screen.getByRole('button', { name: /^confirm$/i }));
+
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick).toHaveBeenCalledWith({ type: 'void-mage', target: { encounterIndex: 0, side: 'cardB' }, clear: 'modifiers' });
   });
 });
