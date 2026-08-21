@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Card, PlayerId } from '@cardia/engine';
 import { CARD_ABILITY_TEXT } from './card-text.js';
 import type { MatchPresentation } from './store.js';
+import type { PhaseCopy } from './phase-text.js';
 import { PlayArea } from './PlayArea.js';
 import { CardTooltip } from './CardTooltip.js';
 import { measureRect } from './animation/flip.js';
@@ -35,8 +36,8 @@ export interface FilteredGame {
 export interface GameBoardProps {
   slot: PlayerId;
   phase: string;
-  /** Plain-English description of the current phase, computed by describePhase() in App.tsx. Falls back to `phase` if omitted. */
-  phaseDescription?: string;
+  /** Structured phase copy (headline + detail + tone). Falls back to `phase` if omitted. */
+  phaseDescription?: PhaseCopy | string;
   game: FilteredGame;
   /** Player-facing identity for the scoreboard. Omitted when unavailable (older payload / mid-deploy). */
   presentation?: MatchPresentation;
@@ -143,9 +144,18 @@ export function GameBoard({ slot, phase, phaseDescription, game, presentation, s
           <div className="score-target">first to 5 signets wins · Encounter {round}</div>
         </div>
 
-        <div className={`phase-banner ${isYourTurn ? 'your-turn' : ''}`}>
+        <div className={`phase-banner ${isYourTurn ? 'your-turn' : ''} ${typeof phaseDescription === 'object' ? `tone-${phaseDescription.tone}` : ''}`}>
           <div className="phase-dot" />
-          <div className="phase-text">{phaseDescription ?? phase}</div>
+          <div className="phase-text">
+            {typeof phaseDescription === 'object' ? (
+              <>
+                <div className="phase-headline">{phaseDescription.headline}</div>
+                <div>{phaseDescription.detail}</div>
+              </>
+            ) : (
+              phaseDescription ?? phase
+            )}
+          </div>
         </div>
       </div>
 

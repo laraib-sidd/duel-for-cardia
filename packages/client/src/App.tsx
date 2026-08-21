@@ -113,7 +113,7 @@ export function App() {
           <GameBoard
             slot={slot!}
             phase={typeof roomState!.value === 'string' ? roomState!.value : JSON.stringify(roomState!.value)}
-            phaseDescription={describePhase(roomState!.value, roomState!.game as FilteredGame, slot!)}
+            phaseDescription={describePhase(roomState!.value, roomState!.game as FilteredGame, slot!, roomState!.presentation)}
             game={roomState!.game as FilteredGame}
             presentation={roomState!.presentation}
             selectedCardIndex={selectedCardIndex}
