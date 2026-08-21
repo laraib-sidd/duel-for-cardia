@@ -9,6 +9,7 @@ export * from './settle.js';
 export * from './encounter-row.js';
 export * from './ability-choices.js';
 export * from './events.js';
+export * from './ai-view.js';
 
 export * from './context.js';
 export * from './apply-choice.js';
