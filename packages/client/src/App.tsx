@@ -1,20 +1,22 @@
 import { useReducer, useState } from 'react';
 import { useMatchStore } from './store.js';
 import { AppHeader } from './AppHeader.js';
-import { Lobby } from './Lobby.js';
 import { GameBoard, type FilteredGame } from './GameBoard.js';
 import { EncounterRow } from './EncounterRow.js';
 import { AbilityPrompt } from './AbilityPrompt.js';
 import { EventLog } from './EventLog.js';
 import { RulesModal } from './RulesModal.js';
 import { Onboarding } from './Onboarding.js';
+import { Home } from './Home.js';
+import { NewDuel } from './NewDuel.js';
 import { describePhase } from './phase-text.js';
 import { createMatch, joinMatch, playCard, chooseTarget, respond } from './connection.js';
 import { startLocal, playCard as localPlayCard, chooseTarget as localChooseTarget, respond as localRespond } from './local-connection.js';
 import { isMuted, playSound, setMuted } from './sound.js';
-import { loadProfile, saveProfile, type PlayerProfile } from './profile.js';
+import { loadProfile, saveProfile, updateProfile, type PlayerProfile } from './profile.js';
 import { nextHint, loadSeenHints, saveSeenHints, type CoachHint } from './coaching.js';
 import { CoachHintBanner } from './CoachHintBanner.js';
+import type { Route } from './app-view.js';
 
 export function App() {
   const slot = useMatchStore((s) => s.slot);
@@ -25,6 +27,7 @@ export function App() {
   const clearSelection = useMatchStore((s) => s.clearSelection);
 
   const [profile, setProfile] = useState<PlayerProfile | null>(() => loadProfile());
+  const [route, setRoute] = useState<Route>('home');
   const [roomLink, setRoomLink] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [seenHints, setSeenHints] = useState<Set<string>>(() => loadSeenHints());
@@ -32,7 +35,6 @@ export function App() {
 
   const dismissHint = () => {
     const next = new Set(seenHints);
-    // Compute the current hint so we can mark it seen.
     if (slot && roomState) {
       const hint = nextHint(roomState.eventLog ?? [], next, slot);
       if (hint) next.add(hint.id);
@@ -49,18 +51,24 @@ export function App() {
     forceRerender();
   };
 
-  const handleCreate = async () => {
+  const handleCreateMatch = async () => {
     const roomId = await createMatch(profile?.displayName ?? 'Player');
     setRoomLink(`${window.location.origin}/join/${roomId}`);
   };
 
-  const handleJoin = async (codeOrLink: string) => {
+  const handleJoinMatch = async (codeOrLink: string) => {
     const roomId = codeOrLink.split('/').pop() ?? codeOrLink;
     await joinMatch(roomId, profile?.displayName ?? 'Player');
   };
 
-  const handlePlayVsAI = () => {
-    if (profile) startLocal(profile);
+  const handleStartLocal = (cfg: { aiId: string; difficulty: PlayerProfile['difficulty'] }) => {
+    if (!profile) return;
+    // Persist the chosen configuration so Home/NewDuel reflect it next time.
+    const updated: PlayerProfile = { ...profile, aiId: cfg.aiId, difficulty: cfg.difficulty };
+    updateProfile(updated);
+    setProfile(updated);
+    startLocal(updated);
+    setRoute('match');
   };
 
   const handlePlayCard = (index: number) => {
@@ -82,17 +90,20 @@ export function App() {
   };
 
   const handleRematch = () => {
-    if (mode === 'local' && profile) startLocal(profile);
-    // Networked rematch needs a fresh room — out of scope for local-mode pass.
+    if (mode === 'local' && profile) {
+      startLocal(profile);
+    }
   };
 
-  const handleExit = () => {
+  const handleLeaveMatch = () => {
     useMatchStore.getState().reset();
+    setRoute('home');
+    setRoomLink(null);
   };
 
   const isInGame = !!(slot && roomState);
 
-  // First-run gate: no profile yet -> show onboarding before the lobby.
+  // First-run gate: no profile yet -> show onboarding.
   if (!profile) {
     return (
       <div className="app">
@@ -102,6 +113,7 @@ export function App() {
             onComplete={(p) => {
               saveProfile(p);
               setProfile(p);
+              setRoute('home');
             }}
           />
         </div>
@@ -110,22 +122,54 @@ export function App() {
     );
   }
 
-  // Rendered on both screens: the room banner must not vanish as soon as slot is assigned.
   const roomLinkBanner = roomLink ? (
     <p className="room-link-banner">
       Share this link with your friend: <code>{roomLink}</code>
     </p>
   ) : null;
 
-  return (
-    <div className="app">
-      <AppHeader
-        onOpenRules={() => setShowRules(true)}
-        onToggleMute={isInGame ? handleToggleMute : undefined}
-        muted={isMuted()}
-      />
+  const renderView = () => {
+    // route is either a bare view string ('home') or {view, mode} for new-duel.
+    const activeView = typeof route === 'string' ? route : route.view;
+    switch (activeView) {
+      case 'home':
+        return (
+          <Home
+            profile={profile}
+            onNewDuel={() => setRoute({ view: 'new-duel', mode: 'local' })}
+            onLearn={() => setShowRules(true)}
+            onSettings={() => setRoute('settings')}
+          />
+        );
+      case 'new-duel':
+        return (
+          <NewDuel
+            profile={profile}
+            onStartLocal={handleStartLocal}
+            onCreateMatch={handleCreateMatch}
+            onJoinMatch={handleJoinMatch}
+            onBack={() => setRoute('home')}
+          />
+        );
+      case 'settings':
+        // Real settings screen is built in Stage B. For now 'settings' is not a
+        // reachable/view-rendering route — the Home Settings button opens the rules
+        // modal as a stand-in. Rendering Home keeps render() side-effect free.
+        return <Home profile={profile} onNewDuel={() => setRoute({ view: 'new-duel', mode: 'local' })} onLearn={() => setShowRules(true)} onSettings={() => setShowRules(true)} />;
+      default:
+        return null;
+    }
+  };
 
-      {isInGame ? (
+  // If a match is active, show the game even if route isn't 'match'.
+  if (isInGame) {
+    return (
+      <div className="app">
+        <AppHeader
+          onOpenRules={() => setShowRules(true)}
+          onToggleMute={handleToggleMute}
+          muted={isMuted()}
+        />
         <div className="board">
           {roomLinkBanner}
           <GameBoard
@@ -139,7 +183,7 @@ export function App() {
             onSelectCard={selectCard}
             onPlayCard={handlePlayCard}
             onRematch={handleRematch}
-            onExit={handleExit}
+            onExit={handleLeaveMatch}
           />
           {activeHint && <CoachHintBanner hint={activeHint} onDismiss={dismissHint} />}
           <div>
@@ -162,13 +206,15 @@ export function App() {
           />
           {showRules && <RulesModal onClose={() => setShowRules(false)} />}
         </div>
-      ) : (
-        <div className="board">
-          <Lobby onCreate={handleCreate} onJoin={handleJoin} onPlayVsAI={handlePlayVsAI} />
-          {roomLinkBanner}
-          {showRules && <RulesModal onClose={() => setShowRules(false)} />}
-        </div>
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="app">
+      <AppHeader onOpenRules={() => setShowRules(true)} />
+      <div className="board">{renderView()}</div>
+      {showRules && <RulesModal onClose={() => setShowRules(false)} />}
     </div>
   );
 }

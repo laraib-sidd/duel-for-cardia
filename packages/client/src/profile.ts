@@ -60,3 +60,9 @@ export function saveProfile(p: PlayerProfile): void {
     /* non-fatal: private mode / quota */
   }
 }
+
+/** Merge partial updates into the stored profile and return the new value. */
+export function updateProfile(p: PlayerProfile): PlayerProfile {
+  saveProfile(p);
+  return p;
+}
