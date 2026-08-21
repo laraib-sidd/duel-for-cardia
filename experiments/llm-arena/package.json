@@ -6,7 +6,8 @@
   "main": "dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "arena": "node --env-file-if-exists=.env --experimental-strip-types src/main.ts",
+    "arena": "npm run build && node --env-file-if-exists=.env dist/src/main.js",
+    "mock-monitor": "npm run build && node dist/scripts/mock-monitor.js",
     "test": "vitest run"
   },
   "dependencies": {

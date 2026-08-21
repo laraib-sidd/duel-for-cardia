@@ -1,6 +1,7 @@
 import { loadMatchups } from './matchups.js';
 import { runMatch } from './driver.js';
 import { Recorder } from './recorder.js';
+import { LiveMonitor } from './monitor.js';
 import type { PlayerId } from '@cardia/engine';
 import { appendFileSync } from 'node:fs';
 
@@ -38,10 +39,28 @@ async function main() {
 
   for (const mu of matchups) {
     const rec = new Recorder(`${outDir}/${mu.name.replace(/[^a-z0-9]+/gi, '_')}.jsonl`);
+    const monitor = new LiveMonitor();
+    monitor.start(parseInt(process.env.LLM_ARENA_MONITOR_PORT ?? '3903', 10));
     console.log(`\n▸ Matchup: ${mu.name} — ${n} games`);
     for (let g = 0; g < n; g++) {
       const seed = 1000 + g;
-      const res = await runMatch(seed, { slot: 'A', cfg: mu.sideA, name: mu.sideA.name }, { slot: 'B', cfg: mu.sideB, name: mu.sideB.name }, g, rec);
+      const res = await runMatch(seed, { slot: 'A', cfg: mu.sideA, name: mu.sideA.name }, { slot: 'B', cfg: mu.sideB, name: mu.sideB.name }, g, rec, (ev) => {
+        monitor.record({ type: 'move', ...ev });
+      });
+      monitor.record({
+        type: 'game-over',
+        game: g,
+        winner: res.winner,
+        scoreA: res.scoreA,
+        scoreB: res.scoreB,
+        length: res.length,
+        stalled: res.stalled,
+        tallyGames: agg.winsA + agg.winsB + agg.draws + agg.stalls,
+        winsA: agg.winsA,
+        winsB: agg.winsB,
+        draws: agg.draws,
+        stalls: agg.stalls,
+      });
       if (res.winner === 'A') agg.winsA++;
       else if (res.winner === 'B') agg.winsB++;
       else if (res.winner === 'draw') agg.draws++;

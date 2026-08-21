@@ -31,6 +31,20 @@ npm run arena -- --games 100 --pilot  # pilot caps at 10 games (quick smoke test
 ```
 Output: JSONL per game in `data/` (gitignored) + `data/_report.txt` aggregate.
 
+While the harness runs it also starts a **live monitor** on port 3903
+(`LLM_ARENA_MONITOR_PORT`). Open it in a browser to watch the models play in
+real time — the live board, each model's current reasoning, the running
+win/loss tally, and recent game results:
+
+```
+http://localhost:3903/monitor.html
+```
+
+To preview the monitor with mock models (no API key / no real games yet):
+```bash
+npm run mock-monitor    # plays 5 mock games on :3903, keeps the server up
+```
+
 ## Matchups
 The env defines **exactly two** opponents (A vs B). To run 3 different head-to-heads,
 run the command 3× with different env values, or set providers per run:

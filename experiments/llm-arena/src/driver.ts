@@ -68,18 +68,24 @@ async function askPlayIndex(
   return { index: chosen, reason: parsed?.reason ?? '' };
 }
 
+interface AbilityOutcome {
+  choice: AbilityChoice | null;
+  reason: string;
+  reply: string;
+}
+
 async function askAbilityChoice(
   side: DriverSide,
   actor: MatchActor,
   gameId: number,
   turn: number,
   recorder: Recorder | null,
-): Promise<AbilityChoice | null> {
+): Promise<AbilityOutcome> {
   const view = aiViewOf(actor, side.slot);
   const game = view.game;
   const current = game.encounters.length - 1;
   const ctx = choiceContextFor(game, current);
-  if (!ctx) return null;
+  if (!ctx) return { choice: null, reason: '', reply: '' };
   const choices = legalChoices(ctx);
   const { system, user } = buildPrompt({
     view,
@@ -98,7 +104,7 @@ async function askAbilityChoice(
   // the match.
   const chosen = choice ?? (choices.length ? choices[0] : null);
   recorder?.append(toMove(gameId, turn, side, 'ability-choice', { system, user }, reply.content, parsed?.reason ?? '', parsed?.index ?? null, choice !== null, chosen, actor));
-  return chosen;
+  return { choice: chosen, reason: parsed?.reason ?? '', reply: reply.content };
 }
 
 /** Minimal adapter to the recorder's MoveRecord shape. */
@@ -121,12 +127,36 @@ function toMove(gameId: number, turn: number, side: DriverSide, phase: 'play-car
   };
 }
 
+/** A live event emitted during a match (for the monitor). */
+export type LiveCallback = (ev: {
+  game: number;
+  turn: number;
+  slot: PlayerId | null;
+  model: string;
+  phase: string;
+  round: number;
+  aCard: string;
+  aValue: string;
+  bCard: string;
+  bValue: string;
+  scoreA: number;
+  scoreB: number;
+  reason: string;
+  reply: string;
+}) => void;
+
 /**
- * Play one full match. `driverAt(slot)` returns the LLM side for that slot.
- * Non-player forced moves (Puppeteer's random draw, Palace Guard auto-response
- * when it's not the human's decision) are handled by the engine machine itself.
+ * Play one full match. `onLive` (optional) receives a snapshot after each decision
+ * so a live monitor can render the board + the current model's reasoning.
  */
-export async function runMatch(seed: number, sideA: DriverSide, sideB: DriverSide, gameId: number, recorder: Recorder | null): Promise<PlayResult> {
+export async function runMatch(
+  seed: number,
+  sideA: DriverSide,
+  sideB: DriverSide,
+  gameId: number,
+  recorder: Recorder | null,
+  onLive?: LiveCallback,
+): Promise<PlayResult> {
   const actor = createActor(createMatchMachine(newMatchState(seed), seeded(seed)));
   actor.start();
 
@@ -135,6 +165,29 @@ export async function runMatch(seed: number, sideA: DriverSide, sideB: DriverSid
   const cardsA: string[] = [];
   const cardsB: string[] = [];
   const abilities: string[] = [];
+
+  const emit = (slot: PlayerId | null, phase: string, model: string, reason: string, reply: string) => {
+    const cur = actor.getSnapshot();
+    const last = cur.context.game.encounters[cur.context.game.encounters.length - 1];
+    const inf = (pc: { card: { value: number }; modifiers?: number[] }) =>
+      pc.card.value + (pc.modifiers ?? []).reduce((x, y) => x + y, 0);
+    onLive?.({
+      game: gameId,
+      turn,
+      slot,
+      model,
+      phase,
+      round: cur.context.game.encounters.length,
+      aCard: last ? `${last.cardA.card.name}` : '—',
+      aValue: last ? `${inf(last.cardA)}` : '—',
+      bCard: last ? `${last.cardB.card.name}` : '—',
+      bValue: last ? `${inf(last.cardB)}` : '—',
+      scoreA: countSignets(cur.context.game.encounters, 'A'),
+      scoreB: countSignets(cur.context.game.encounters, 'B'),
+      reason,
+      reply,
+    });
+  };
 
   // Track transitions by observing encounter count & phase.
   let turn = 0;
@@ -167,10 +220,13 @@ export async function runMatch(seed: number, sideA: DriverSide, sideB: DriverSid
       const ctx = choiceContextFor(snap.context.game, snap.context.game.encounters.length - 1);
       const chooser = ctx?.chooser;
       if (chooser) {
-        const choice = await askAbilityChoice(driver(chooser), actor, gameId, turn, recorder);
-        if (choice) {
-          actor.send({ type: 'CHOOSE_TARGET', payload: choice });
+        const res = await askAbilityChoice(driver(chooser), actor, gameId, turn, recorder);
+        if (res?.choice) {
+          actor.send({ type: 'CHOOSE_TARGET', payload: res.choice });
+          emit(chooser, 'ability-choice', driver(chooser).cfg.model, res.reason, res.reply);
           acted = true;
+        } else {
+          emit(chooser, 'ability-choice', driver(chooser).cfg.model, res?.reason ?? '', res?.reply ?? '');
         }
       }
     } else if (typeof value === 'object' && value !== null && 'awaitingPlay' in value) {
@@ -187,6 +243,7 @@ export async function runMatch(seed: number, sideA: DriverSide, sideB: DriverSid
             const res = await askPlayIndex(driver(slot), actor, gameId, turn, recorder);
             if (res) {
               actor.send({ type: slot === 'A' ? 'PLAY_CARD_A' : 'PLAY_CARD_B', handIndex: res.index });
+              emit(slot, 'play-card', driver(slot).cfg.model, res.reason, '');
               acted = true;
             }
           }
