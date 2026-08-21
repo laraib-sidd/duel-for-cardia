@@ -10,6 +10,7 @@ import { Onboarding } from './Onboarding.js';
 import { Home } from './Home.js';
 import { NewDuel } from './NewDuel.js';
 import { Settings } from './Settings.js';
+import { MatchMenu } from './MatchMenu.js';
 import { describePhase } from './phase-text.js';
 import { createMatch, joinMatch, playCard, chooseTarget, respond } from './connection.js';
 import { startLocal, playCard as localPlayCard, chooseTarget as localChooseTarget, respond as localRespond } from './local-connection.js';
@@ -33,6 +34,7 @@ export function App() {
   const [route, setRoute] = useState<Route>('home');
   const [roomLink, setRoomLink] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
+  const [showMatchMenu, setShowMatchMenu] = useState(false);
   const [seenHints, setSeenHints] = useState<Set<string>>(() => loadSeenHints());
   const [, forceRerender] = useReducer((c) => c + 1, 0);
 
@@ -129,6 +131,7 @@ export function App() {
     useMatchStore.getState().reset();
     setRoute('home');
     setRoomLink(null);
+    setShowMatchMenu(false);
   };
 
   const isInGame = !!(slot && roomState);
@@ -204,6 +207,7 @@ export function App() {
           onOpenRules={() => setShowRules(true)}
           onToggleMute={handleToggleMute}
           muted={isMuted()}
+          onOpenMenu={() => setShowMatchMenu(true)}
         />
         <div className="board">
           {roomLinkBanner}
@@ -240,6 +244,17 @@ export function App() {
             onRespond={handleRespond}
           />
           {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+          {showMatchMenu && (
+            <MatchMenu
+              onResume={() => setShowMatchMenu(false)}
+              onRules={() => {
+                setShowMatchMenu(false);
+                setShowRules(true);
+              }}
+              onLeave={handleLeaveMatch}
+              networked={mode === 'networked'}
+            />
+          )}
         </div>
       </div>
     );
